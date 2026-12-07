@@ -9,15 +9,16 @@
  * un placeholder sur le domaine réservé `.invalid` (RFC 2606 §2), les liens
  * « Code source » disparaîtraient plutôt que de pointer vers un lien mort.
  *
- * ## Pourquoi il n'y a PAS de `downloadArtifactUrl` ici (LOT-V2-13)
+ * ## Pourquoi il n'y a PAS de `downloadArtifactUrl` ici (LOT-V2-13, révisé D-032)
  *
- * Une URL d'artefact dans `SITE_CONFIG` finirait dans le bundle client (ce
+ * Une URL de fichier dans `SITE_CONFIG` finirait dans le bundle client (ce
  * fichier est importé par des composants React), lisible par n'importe qui
- * sans résoudre le moindre défi anti-robot : le gate Turnstile serait
- * cosmétique. L'emplacement réel de l'artefact vit **uniquement côté
- * serveur** : le `.dmg` est dans le dossier privé de l'hébergement, hors de
- * la racine web, et n'est lu que par `site/php/verify-turnstile.php`. Voir
- * `site/README.md` § Déploiement — OVH.
+ * sans résoudre l'épreuve de calcul : la protection serait cosmétique. Le
+ * client ne connaît donc que le dépôt public (`sourceRepoUrl`) ; l'adresse du
+ * `.dmg` (Release GitHub de ce dépôt) est rendue par `site/php/altcha.php`
+ * seulement à une solution valable, et le client ne navigue que vers un
+ * fichier de la dernière Release de ce même dépôt
+ * (`src/download/altchaConfig.ts`). Voir `site/README.md`.
  */
 
 export const SITE_CONFIG = {

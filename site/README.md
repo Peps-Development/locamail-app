@@ -1,18 +1,21 @@
-# locamail.fr — site vitrine statique
+# locamail.fr — site vitrine
 
 Projet **autonome**, séparé de l'app desktop LocaMail (racine du dépôt). Son propre
-`package.json`, ses propres dépendances, son propre pipeline CI. Il ne modifie et ne
-dépend d'aucun fichier de l'app (`../package.json`, `../src/`).
+`package.json`, ses propres dépendances. Il ne modifie et ne dépend d'aucun fichier de
+l'app (`../package.json`, `../src/`).
 
-**Hébergement : OVH (mutualisé, Apache + PHP 8), décision D-030.** Les deux fonctions
-serveur sont des scripts PHP (`php/`), `public/.htaccess` porte les routes et les
-en-têtes, `../scripts/build-site-ovh.sh` produit le dossier à téléverser. Les
-Pages Functions Cloudflare (`functions/`) et `public/_headers` sont conservés comme
-**ancienne cible** (leurs tests restent verts) ; rien n'est déployé depuis ce dépôt.
+**Hébergement : OVH (mutualisé, Apache + PHP 8), publié par git — décisions D-030 et
+D-032.** Aucun service tiers : ni Cloudflare, ni CDN, ni police distante. Les deux
+endpoints serveur sont des scripts PHP sans Composer (`php/`), `public/.htaccess` porte les
+routes et les en-têtes, `../scripts/build-site-ovh.sh` assemble le paquet et
+`../scripts/deploy-site.sh` le publie sur la branche `locamail` du dépôt privé
+`Peps-Development/peps-site-internet`, que l'hébergement OVH tire. Le `.dmg` n'est **plus
+sur le site** : il est dans les Releases GitHub du dépôt public
+`Peps-Development/locamail-app`.
 
-Couvre **REQ-038** (vitrine, téléchargement direct, lien source) et **REQ-042**
-(séparation stricte des données du site et des mails) de `../SPEC-V2.md`. Lot :
-`../execution-v2/LOT-V2-12-site-locamail.md`.
+Couvre **REQ-038** (vitrine, téléchargement direct, lien source), **REQ-039**
+(téléchargement derrière une épreuve anti-robot, sans compte), **REQ-042** (séparation
+stricte des données du site et des mails) et **REQ-044** (publication).
 
 ## Démarrer
 
@@ -23,7 +26,7 @@ npm run dev        # http://localhost:5173
 npm run lint       # eslint .
 npm run build      # tsc --noEmit && vite build → site/dist
 npm test           # vitest run
-npm run test:php   # endpoints PHP : vrais serveurs php -S + faux siteverify (php requis)
+npm run test:php   # endpoints PHP : vrais serveurs php -S (php requis)
 ```
 
 ## Pages
@@ -31,8 +34,9 @@ npm run test:php   # endpoints PHP : vrais serveurs php -S + faux siteverify (ph
 | Route | Fichier | Contenu |
 |---|---|---|
 | `/` | `src/pages/Home.tsx` | Vitrine : hero illustré, comparatif « IA en ligne / LocaMail », 3 étapes, démo interactive (mails fictifs), engagements, vérificateur « Mon Mac est-il compatible ? », FAQ |
-| `/telechargement` | `src/pages/Download.tsx` | Téléchargement direct, sans compte ni paiement, derrière un défi Turnstile invisible et cookieless (LOT-V2-13) |
-| `/confidentialite` | `src/pages/Privacy.tsx` | Contenu minimal honnête ; la politique complète arrive au LOT-V2-16 |
+| `/telechargement` | `src/pages/Download.tsx` | Téléchargement direct, sans compte ni paiement, derrière une épreuve de calcul invisible, auto-hébergée et sans cookie |
+| `/confidentialite` | `src/pages/Privacy.tsx` | Politique de confidentialité (`../PRIVACY.md`) |
+| `/mentions-legales` | `src/pages/LegalNotice.tsx` | Mentions légales : hébergeur OVH, GitHub Inc. pour le fichier |
 | `*` | `src/pages/NotFound.tsx` | 404 |
 
 ## Flux de données du site — garantie de séparation stricte (REQ-042)
@@ -41,240 +45,239 @@ npm run test:php   # endpoints PHP : vrais serveurs php -S + faux siteverify (ph
 réseau tiers au chargement, aucun cookie, aucun outil d'analyse d'audience, aucune police
 distante (polices self-hébergées via `@fontsource`, bundlées au build). Le choix
 Jour / Nuit, s'il est fait, est gardé en `localStorage` (`locamail-theme`) : jamais
-transmis, et ce n'est pas un cookie. Seule exception,
-**au clic** sur « Télécharger » (`/telechargement`) : le script Cloudflare Turnstile
-(`challenges.cloudflare.com/turnstile/v0/api.js`) est chargé à la demande, puis le jeton
-obtenu est envoyé au script serveur de même origine `/verify-turnstile`
-(`php/verify-turnstile.php`, LOT-33 ; Pages Function d'origine :
-`functions/verify-turnstile.ts`), avec `credentials: "omit"`. Ce script ne reçoit que le
-jeton (et transmet l'IP de la connexion à Cloudflare pour la vérification), ne journalise
-ni l'un ni l'autre, et sert l'artefact si le jeton est valide. Le lien « Code source » reste la seule autre URL externe — voir
-§ Configuration ci-dessous.
+transmis, et ce n'est pas un cookie.
+
+**Au clic** sur « Télécharger » (`/telechargement`), et seulement alors :
+
+1. le code du widget ALTCHA (paquet npm `altcha`, bundlé, **même origine**) est chargé à
+   la demande, avec son worker de calcul (`worker-src 'self'`, aucun `blob:`) ;
+2. le navigateur demande une épreuve à `GET /altcha` (même origine, sans cookie), la
+   résout par calcul (preuve de travail, quelques centaines de millisecondes) puis envoie
+   la solution à `POST /altcha` ;
+3. si la solution est bonne, le serveur répond l'adresse de la Release GitHub ; le client
+   n'y navigue que si elle commence par l'adresse du dépôt public. **C'est GitHub qui sert
+   le fichier** : à ce moment seulement, l'adresse IP du visiteur est vue par GitHub Inc.
+   (la page de confidentialité le dit).
+
+`php/altcha.php` ne lit que la méthode et le corps : ni IP, ni `User-Agent`, ni cookie,
+aucune requête sortante. Il n'écrit rien qui provienne de la requête, hormis
+l'identifiant haché d'une épreuve déjà utilisée et son échéance. Le lien « Code source »
+reste la seule autre URL externe.
 
 **Garantie transverse, pour aujourd'hui et pour les lots suivants** : aucun composant du
-site, et aucune fonction edge ajoutée par un lot ultérieur, ne reçoit, ne lit ni ne
-transmet le contenu d'un mail, une métadonnée de mail (expéditeur, sujet, date, libellé
-Gmail…) ou le `style_profile` dérivé de l'app. Ces données vivent exclusivement sur le
-poste de l'utilisateur (`SPEC-V2.md` §5.2/5.4) et ne transitent, côté réseau, que par
-l'API Gmail et le téléchargement initial du modèle (REQ-042 crit. 2) — jamais par un
-domaine contrôlé par l'éditeur. Le site et l'app n'ont **aucun canal de communication
+site ne reçoit, ne lit ni ne transmet le contenu d'un mail, une métadonnée de mail
+(expéditeur, sujet, date, libellé Gmail…) ou le `style_profile` dérivé de l'app. Ces
+données vivent exclusivement sur le poste de l'utilisateur et ne transitent, côté réseau,
+que par l'API Gmail et le téléchargement initial du modèle (REQ-042 crit. 2) — jamais par
+un domaine contrôlé par l'éditeur. Le site et l'app n'ont **aucun canal de communication
 l'un vers l'autre**, à une exception près, désactivée par défaut : si l'utilisateur
-active le ping d'installation anonyme dans les Réglages (LOT-V2-14, REQ-040), l'app
-envoie **au plus une fois** `POST https://locamail.fr/install-ping` avec le corps
-constant `{"v":1}` (version du schéma du ping) — aucun contenu de mail, aucune PII,
-aucun identifiant d'appareil ou d'utilisateur. Le script `php/install-ping.php`
-rejette tout autre corps (400), ne lit aucun en-tête (ni IP, ni User-Agent, ni cookie) et
-ajoute 1 à un compteur dans un fichier privé hors de la racine web.
+active le ping d'installation anonyme dans les Réglages (REQ-040), l'app envoie **au plus
+une fois** `POST https://locamail.fr/install-ping` avec le corps constant `{"v":1}` —
+aucun contenu de mail, aucune PII, aucun identifiant d'appareil ou d'utilisateur. Le
+script `php/install-ping.php` rejette tout autre corps (400), ne lit aucun en-tête (ni IP,
+ni User-Agent, ni cookie) et ajoute 1 à un compteur dans un fichier privé hors de la
+racine web.
 
-### Données futures côté site, et comment elles restent séparées
+### Données côté site, et comment elles restent séparées
 
-Deux catégories de données côté site, et deux seulement (le site ne collecte **aucune**
-adresse email — la newsletter initialement prévue a été retirée du projet le 2026-10-23) ;
-la première existe depuis LOT-V2-13, la seconde depuis LOT-V2-14, dans des fichiers disjoints, et restent strictement séparées des
-données de mail (même principe : stockage et service distincts de tout ce qui touche au
-contenu des boîtes Gmail) :
+Deux catégories de données, et deux seulement (le site ne collecte **aucune** adresse
+email), dans des fichiers disjoints :
 
-| Donnée | Lot | Où elle vit | Séparation |
-|---|---|---|---|
-| Jeton de vérification Turnstile (implémenté) | LOT-V2-13, LOT-33 | `site/php/verify-turnstile.php` | Vérifie un jeton anti-bot ; ne reçoit aucun identifiant de mail. Base légale : intérêt légitime ; tiers : Cloudflare (DPA), pour Turnstile seulement. |
-| Compteur d'installation anonyme (opt-in, désactivé par défaut — implémenté) | LOT-V2-14, LOT-33 | `site/php/install-ping.php` → fichier `install-count.txt` du dossier privé (hors racine web) | Accepte uniquement `{"v":1}` ; n'écrit qu'un entier (aucune valeur issue de la requête, ni IP ni User-Agent) ; aucun identifiant de mail, aucun identifiant utilisateur. |
-
-Chacun de ces deux scripts est un fichier **disjoint** sous `site/php/`, jamais
-partagé avec un composant de rendu des mails (qui n'existe pas côté site). Le détail des
-bases légales et des tiers nommés est consigné dans la politique de confidentialité
-complète (`PRIVACY.md` + `/confidentialite`), publiée au LOT-V2-16.
+| Donnée | Où elle vit | Séparation |
+|---|---|---|
+| Épreuve anti-robot (clé HMAC, registre des épreuves utilisées) | `php/altcha.php` + `php/_lib/altcha.php` → `altcha.key` et `altcha-used.txt` du dossier privé | La clé est générée par le serveur (`random_bytes(32)`, mode 0600) et n'existe dans aucun dépôt ; le registre ne contient que des empreintes d'épreuves et leur échéance. Aucun identifiant de mail, aucune donnée de visiteur. |
+| Compteur d'installation anonyme (opt-in, désactivé par défaut) | `php/install-ping.php` → `install-count.txt` du dossier privé | N'accepte que `{"v":1}` ; n'écrit qu'un entier ; ni IP ni User-Agent. |
 
 ### Vérifier l'absence d'appel réseau tiers
 
 ```bash
 npm run build
 grep -rEoh --exclude=_headers --exclude=.htaccess 'https?://[^"'"'"'<> )`]+' dist/ | sort -u
+grep -rIi cloudflare dist/            # doit ne rien afficher
 ```
-(`dist/_headers` et `dist/.htaccess`, qui portent la CSP, sont audités à part — § En-têtes HTTP de sécurité.)
-**Construire avec une clé de site renseignée** (`VITE_TURNSTILE_SITE_KEY=…`, une valeur
-factice suffit) : sans clé, le build de production élimine tout le flux Turnstile comme
-code mort et l'audit ne verrait pas ce qui est réellement livré. Seules doivent alors
-apparaître : des namespaces XML/SVG/MathML (`www.w3.org/...`, attributs, pas des
-requêtes), des liens de doc embarqués par React/React Router dans leurs propres messages
-d'erreur (`react.dev/errors/…`, `reactrouter.com/…`), `http://localhost` (chaîne interne
-de React Router, pas une requête), le placeholder `.invalid` de `src/config.ts`
-(§ ci-dessous, s'il redevenait un placeholder), l'URL du dépôt public
-`https://github.com/Peps-Development/locamail-app` (lien « Code source ») et
-`https://challenges.cloudflare.com/turnstile/v0/api.js`. Ne doivent
-**jamais** apparaître : `siteverify`, le nom d'une variable serveur
-(`TURNSTILE_SECRET_KEY`, `turnstile_secret`, `ARTIFACT_BUCKET`, `DOWNLOAD_ARTIFACT_URL`) ni la clé de test
-`1x00000000000000000000AA`. Le job CI `site` (`.github/workflows/ci.yml`) construit avec
-une clé factice et applique ces deux contrôles.
 
-## Configuration à renseigner au déploiement
+Seules doivent apparaître : des namespaces XML/SVG/MathML (`www.w3.org/...`, attributs,
+pas des requêtes), des liens de doc embarqués par React et React Router dans leurs
+propres messages d'erreur (`react.dev/errors/…`, `reactrouter.com/…`, `svelte.dev/e/…`), le
+lien « Protégé par ALTCHA » (`altcha.org`) du pied du widget, jamais affiché en mode
+invisible et qui n'est pas une requête, les liens de la politique de confidentialité
+(`developers.google.com`, `github.com/customer-terms/…`, `www.cnil.fr`, `www.ovhcloud.com`),
+`http://localhost` (chaîne interne de React Router), l'adresse du dépôt public
+`https://github.com/Peps-Development/locamail-app` (lien « Code source » et préfixe de
+l'adresse de téléchargement). `dist/.htaccess` et `dist/_headers`, qui portent la CSP,
+sont audités à part (§ En-têtes HTTP de sécurité).
 
-**`src/config.ts` centralise les URL et le contact publics du site** : lien « Code source »
-(`https://github.com/Peps-Development/locamail-app`, dépôt public dédié, D-030) et
-contact (`aleksander@peps-development.com`). L'emplacement de l'artefact n'est **jamais**
-côté client (il serait lisible dans le bundle et rendrait le défi anti-robot contournable) :
-le `.dmg` vit dans le dossier privé de l'hébergement et n'est lu que par
-`php/verify-turnstile.php`.
+## Configuration
 
-## Déploiement — OVH mutualisé (checkpoint humain, LOT-33 / D-030)
+`src/config.ts` centralise les URL et le contact publics : lien « Code source »
+(`https://github.com/Peps-Development/locamail-app`, dépôt public dédié, D-030) et contact.
+L'adresse du `.dmg` n'est **pas** dans le bundle : elle est renvoyée par `/altcha` à une
+épreuve résolue (constante `LM_DOWNLOAD_URL` de `php/altcha.php`, comparée au préfixe côté
+client par `src/download/altchaConfig.test.ts`).
 
-Ce lot **ne déploie rien**. Cible : hébergement mutualisé OVH de `aleksander.fr` (Apache 2.4,
-PHP 8, multisite), où `locamail.fr` est ajouté comme domaine rattaché à un dossier propre.
+## Publication — OVH par git (checkpoint humain, LOT-34 / D-032)
 
-### Ce qui est produit
+```
+npm run build  →  scripts/build-site-ovh.sh  →  scripts/deploy-site.sh  →  branche `locamail`
+                                                                         de peps-site-internet
+                                                                         →  OVH (tirage git)
+```
 
-`bash scripts/build-site-ovh.sh` (avec `VITE_TURNSTILE_SITE_KEY=<clé de site>`, voir
-étape 2) construit le site et assemble, dans `dist-ovh/` (ignoré par git) :
+Ce lot **ne publie rien** et n'appelle ni GitHub ni OVH : il livre les scripts et les
+prouve sur des dépôts locaux jetables.
 
-| Dossier | Contenu | Où le mettre |
-|---|---|---|
-| `dist-ovh/public/` | `index.html`, `assets/`, `theme-init.js`, `.htaccess`, `verify-turnstile.php`, `install-ping.php`, `_lib/` | dans le dossier du site `locamail.fr`, ex. `www/locamail/` |
-| `dist-ovh/private/` | `config.example.php` | un dossier `locamail-private/` créé **à côté de `www/`**, jamais dedans |
+### Ce que produit `bash scripts/build-site-ovh.sh [DOSSIER]`
 
-Le script refuse de construire sans clé de site (le téléchargement serait inopérant), vérifie
-la syntaxe PHP, l'absence de `.dmg`, `config.php`, `.env`, `_headers` dans `public/`, et que le
-bundle ne mentionne ni `siteverify` ni un secret.
+Construit le site et assemble, dans `dist-ovh/` (ignoré par git), le paquet **à plat** :
 
-### Procédure
+| Chemin | Contenu |
+|---|---|
+| `dist-ovh/site/` | `index.html`, `assets/`, `theme-init.js`, `.htaccess`, `altcha.php`, `install-ping.php`, `_lib/` — c'est exactement la racine de la branche `locamail`, donc le dossier du site chez OVH |
+| `dist-ovh/.locamail-site-ovh` | repère qui autorise la reconstruction par-dessus |
 
-1. **Domaine (multisite, SSL).** Espace client OVH → Hébergements → Multisite → ajouter
-   `locamail.fr` avec un dossier racine dédié (ex. `locamail`, soit `www/locamail/`), PHP
-   en version 8.x, **SSL activé** (Let's Encrypt, option gratuite) et **« Forcer le HTTPS »**
-   (le site envoie `Strict-Transport-Security`). DNS : pointer `locamail.fr` (et `www`)
-   vers l'hébergement, selon la procédure OVH affichée.
-2. **Widget Turnstile** (tableau de bord Cloudflare → Turnstile) : mode **Invisible**, nom
-   d'hôte `locamail.fr`. **Ne pas activer « Pre-Clearance »** (elle pose le cookie
-   `cf_clearance`, ce qui viole le critère cookieless, AC-V2-064). Récupérer la **clé de
-   site** (publique, bundlée au build) et la **clé secrète** (privée, jamais dans le dépôt).
-3. **Construire** : `VITE_TURNSTILE_SITE_KEY=<clé de site> bash scripts/build-site-ovh.sh`.
-4. **Dossier privé.** Par FTP/SFTP, créer `locamail-private/` à la racine du compte (au même
-   niveau que `www/`) :
-   - copier `dist-ovh/private/config.example.php` en `locamail-private/config.php` et y saisir
-     **sur le serveur** la clé secrète (`turnstile_secret`) ; garder
-     `expected_hostname => 'locamail.fr'` ;
-   - téléverser le `.dmg` notarisé sous le nom `locamail-private/LocaMail.dmg`
-     (autre nom : `artifact_filename`, voir l'exemple). Le fichier ne doit **jamais** être
-     placé sous `www/` : il serait téléchargeable sans passer par Turnstile (le
-     `.htaccess` refuse malgré tout les `.dmg` de la racine web).
-   - `locamail-private/install-count.txt` (le compteur) est créé au premier ping ; le
-     dossier doit être accessible en écriture par PHP (le défaut d'OVH convient).
-5. **Téléverser** le contenu de `dist-ovh/public/` dans `www/locamail/` (en conservant les
-   fichiers cachés `.htaccess` et `_lib/.htaccess`).
-6. **Emplacement du dossier privé.** Par défaut, les scripts cherchent
-   `locamail-private/` trois niveaux au-dessus de `_lib/`, soit la racine du compte quand
-   le site est dans `www/<dossier>/`. Si le dossier du site est ailleurs, définir la variable
-   d'environnement `LOCAMAIL_PRIVATE_DIR` (chemin absolu) ou déplacer le dossier privé.
-7. **Limitation de débit.** Il n'y en a pas côté application (la version Cloudflare s'appuyait
-   sur une règle WAF et un binding optionnel) ; la stocker par IP contredirait REQ-042.
-   Chaque téléchargement exige un jeton Turnstile à usage unique (un défi résolu par appel),
-   ce qui borne l'abus ; surveiller la bande passante dans l'espace client OVH au lancement.
-   Une limite plus stricte, si nécessaire, se règle côté OVH et non dans ce code.
-8. **Vérifier** (à faire par l'utilisateur après le téléversement) :
+Le script vérifie la syntaxe PHP et refuse un paquet qui contient un `.dmg`, `config.php`,
+`.env`, une clé, un registre ou un compteur, ou une mention de Cloudflare.
+
+### Ce que fait `bash scripts/deploy-site.sh`
+
+| Mode | Effet |
+|---|---|
+| `--rehearse` | Répétition complète sur un **dépôt nu local jetable** : construit le paquet, le contrôle, crée le commit, le « pousse » vers ce dépôt local et vérifie que la racine de la branche égale le paquet. Aucun réseau, aucun remote touché. |
+| (sans option) | Publication réelle : demande une confirmation dans un terminal, puis `git push` normal vers la branche `locamail`. |
+
+Garde-fous (chacun est un refus, code 65, avant toute écriture distante) : arbre source
+propre (ni modification ni fichier non suivi) ; remote `site` = `Peps-Development/peps-site-internet`
+sur `github.com`, pour la lecture **et** pour l'envoi ; paquet sans `.dmg`, `.env`, clé,
+`config.php`, registre, compteur, dépôt imbriqué, bloc de clé privée, jeton d'accès, ni
+mention de Cloudflare. Le commit est un commit « plomberie » dont la racine est le paquet,
+avec la trace `Source-Commit: <sha du commit source>` ; la première publication est
+**orpheline** (aucun parent), les suivantes s'ajoutent au sommet existant. **Jamais
+d'envoi forcé.** Les identifiants d'une adresse de remote sont retirés de toute sortie.
+Même paquet que le sommet de la branche → « Rien à publier ».
+
+Preuves : `bash scripts/test-deploy-site.sh` (contrôles sur dépôts temporaires, sans
+réseau) et `python3 -I scripts/mutate-deploy-site.py` (mutations du script).
+
+### Procédure, à faire par l'utilisateur
+
+1. **Dépôt privé.** Créer `Peps-Development/peps-site-internet` (privé, vide) sur GitHub.
+2. **Remote.** Depuis ce dépôt : `git remote add site https://github.com/Peps-Development/peps-site-internet.git`,
+   avec un identifiant git qui peut écrire dans ce dépôt (le script n'en lit ni n'en écrit
+   aucun).
+3. **Release du `.dmg`** (dépôt public `Peps-Development/locamail-app`), fichier nommé
+   exactement `LocaMail.dmg` :
+   `gh release create vX.Y.Z dist/LocaMail.dmg --repo Peps-Development/locamail-app --title "LocaMail X.Y.Z"`.
+   L'adresse `…/releases/latest/download/LocaMail.dmg` suit alors la dernière release.
+4. **Publier** : `bash scripts/deploy-site.sh` (répéter d'abord avec `--rehearse`).
+5. **Domaine chez OVH.** Espace client → Hébergements → Multisite → ajouter `locamail.fr`
+   avec le dossier racine `locamail-www`, PHP 8.x, **SSL activé** (Let's Encrypt) et
+   **« Forcer le HTTPS »** (le site envoie `Strict-Transport-Security`). DNS : pointer
+   `locamail.fr` (et `www`) vers l'hébergement.
+6. **Intégration git d'OVH.** Sur le dossier `locamail-www`, associer le dépôt
+   `peps-site-internet` sur la branche **`locamail`**, avec la clé de déploiement (lecture
+   seule) fournie par OVH, ajoutée dans les réglages du dépôt GitHub. Déclencher le
+   déploiement depuis le Manager OVH après chaque publication.
+7. **Dossier privé.** Rien à créer à la main : au premier appel, le PHP crée
+   `locamail-private/` (mode 0700) **à côté** du dossier du site, jamais dedans, y génère
+   la clé `altcha.key` (0600) puis les fichiers `altcha-used.txt` et `install-count.txt`.
+   Si le dossier du site est ailleurs que `~/locamail-www/`, définir la variable
+   d'environnement `LOCAMAIL_PRIVATE_DIR` (chemin absolu, prioritaire) ou déplacer le
+   dossier. La clé n'est dans aucun dépôt : si elle est perdue, une nouvelle est générée
+   (les épreuves en cours deviennent invalides, sans autre conséquence).
+8. **Vérifier** (par l'utilisateur, une fois en ligne) :
    - `https://locamail.fr/telechargement` → « Télécharger » : aucun CAPTCHA visible, le
-     fichier se télécharge ; DevTools → Application → Cookies : **aucun** cookie ;
+     fichier se télécharge depuis GitHub ; DevTools → Application → Cookies : **aucun** ;
      Network : en-tête `Content-Security-Policy` présent, aucune violation en console ;
+   - `curl -s https://locamail.fr/altcha` → un JSON d'épreuve (`algorithm`, `challenge`,
+     `maxnumber`, `salt`, `signature`) ;
    - `curl -i -X POST https://locamail.fr/install-ping -H 'content-type: application/json' -d '{"v":1}'`
      → `204` ; `-d '{"v":1,"x":1}'` → `400` ;
-   - `https://locamail.fr/_lib/common.php` et `https://locamail.fr/.htaccess` → `403`.
+   - `https://locamail.fr/_lib/common.php` et `https://locamail.fr/.htaccess` → `403` ;
+   - le dossier `locamail-private/` n'est pas joignable depuis le web.
+9. **Point humain** : vérifier sur le site de GitHub que GitHub Inc. est certifié au
+   *Data Privacy Framework* et retrouver le lien de son accord de traitement (DPA), puis
+   confirmer que `/confidentialite` et `/mentions-legales` les citent correctement.
 
-### Réglages du fichier privé `config.php`
-
-| Clé | Nature | Rôle |
-|---|---|---|
-| `turnstile_secret` | **secret** (jamais dans le dépôt) | clé secrète du widget ; absente → 503. Peut aussi venir de la variable d'environnement `TURNSTILE_SECRET_KEY` (le fichier prime). |
-| `expected_hostname` | **recommandée** : `locamail.fr` | définie → `hostname` DOIT figurer dans la réponse siteverify ET être égal (sinon 403). Non définie (essais avec les clés de test, qui ne renvoient pas toujours `hostname`) → contrôlé contre l'hôte de la requête seulement s'il est présent. |
-| `artifact_filename` | optionnelle | nom de fichier proposé et lu dans le dossier privé (défaut `LocaMail.dmg`) ; allowlist `[A-Za-z0-9._-]` (128 caractères max., pas de point initial) — toute autre valeur est ignorée (repli sur le défaut + journal d'erreur). |
-| `artifact_path` | optionnelle | chemin absolu du `.dmg` s'il n'est pas dans le dossier privé. |
-| `siteverify_url` | **tests seulement** | adresse d'un faux siteverify ; ne jamais renseigner en production. |
-
-Aucun fichier → 503 `configuration_manquante` (fail-closed) ; fichier PHP invalide → 500
-`erreur_interne` sans détail. Les erreurs PHP ne sont jamais affichées (réglé dans le code,
-pas par `php_value`, qui provoquerait une erreur 500 hors mod_php).
-
-### Contrat des endpoints (identique aux Pages Functions d'origine)
+### Contrat des endpoints
 
 | Chemin public | Script | Méthode | Réponses |
 |---|---|---|---|
-| `/verify-turnstile` | `verify-turnstile.php` | POST `{"token": "…"}` | 200 + `.dmg` ; 400 `corps_invalide` / `jeton_absent` ; 403 `jeton_invalide` ; 502 `verification_indisponible` ; 503 `configuration_manquante` / `artefact_non_configure` / `artefact_indisponible` ; autre méthode : 405 |
+| `/altcha` | `altcha.php` | GET | 200 + épreuve JSON (`Cache-Control: no-store`) ; 503 `configuration_manquante` si le dossier privé ou la clé est inutilisable |
+| `/altcha` | `altcha.php` | POST `{"payload":"<base64>"}` | 200 `{"url": …}` ; 400 `corps_invalide` / `solution_absente` ; 403 `solution_invalide` / `epreuve_expiree` / `epreuve_deja_utilisee` ; 413 `corps_trop_gros` (> 8192 octets) ; 503 `configuration_manquante` (dont registre plein, fail-closed) ; 500 `erreur_interne` ; autre méthode : 405 |
 | `/install-ping` | `install-ping.php` | POST exactement `{"v":1}` | 204 ; 400 `corps_invalide` ; 413 `corps_trop_gros` (> 64 octets) ; 503 `compteur_non_configure` / `compteur_indisponible` ; autre méthode : 405 |
 
-Le site appelle `/verify-turnstile` et l'app `/install-ping` (`src-tauri/src/install_ping.rs`)
-sur ces chemins : `.htaccess` les réécrit vers les scripts, ni le site ni l'app ne changent.
-Lire le compteur : `cat locamail-private/install-count.txt` (un entier).
+Le site appelle `/altcha` et l'app `/install-ping` (`src-tauri/src/install_ping.rs`) :
+`.htaccess` réécrit ces chemins vers les scripts. Lire le compteur :
+`cat ~/locamail-private/install-count.txt` (un entier).
+
+**Protocole de l'épreuve.** ALTCHA v1 : `challenge = SHA-256(salt + N)` avec `N` tiré
+dans `[0, 200000]`, `signature = HMAC-SHA256(clé, salt "\n" challenge)`, échéance dans le
+`salt` (`?expires=<horodatage>`, 5 minutes). Le serveur refuse une épreuve expirée, une
+signature fausse, une solution fausse et une épreuve **déjà utilisée** (registre sous
+verrou `flock`, purgé des échéances passées, plafonné à 20 000 entrées). Limite connue et
+acceptée (D-032) : l'adresse de la Release étant publique sur GitHub, l'épreuve ne protège
+que le bouton du site, pas le fichier.
 
 ### Tests de cette cible
 
 ```bash
 brew install php httpd                                    # une fois (httpd : pour le test Apache)
-npm run test:php                                          # php php/tests/run-tests.php
-VITE_TURNSTILE_SITE_KEY=cle-de-test bash ../scripts/build-site-ovh.sh /tmp/paquet-ovh
-bash php/tests/apache/test-apache.sh /tmp/paquet-ovh      # vrai Apache 2.4 + PHP-FPM, local
+npm run test:php                                          # php php/tests/run-tests.php (300 contrôles)
+python3 -I php/tests/mutate.py                            # 55 mutations des endpoints PHP
+bash ../scripts/build-site-ovh.sh /tmp/paquet-ovh
+bash php/tests/apache/test-apache.sh /tmp/paquet-ovh/site # vrai Apache 2.4 + PHP-FPM, local
+python3 -I php/tests/apache/mutate-apache.py              # mutations du .htaccess et de la config
+bash ../scripts/test-deploy-site.sh                       # script de publication
+python3 -I ../scripts/mutate-deploy-site.py               # mutations du script de publication
 ```
 
-`run-tests.php` démarre de vrais serveurs HTTP (`php -S`) dont un **faux siteverify** et rejoue
-chaque cas de `functions/*.test.ts` ; `test-apache.sh` sert le paquet réel (`.htaccess`
-compris) derrière Apache et PHP-FPM sur 127.0.0.1. Seul ce qui ne peut pas être prouvé
-localement reste à vérifier chez OVH (version d'Apache et modules du mutualisé, `Header` et
-`RewriteRule` honorés dans `.htaccess`, SSL, permissions du dossier privé) : étape 8.
+`run-tests.php` démarre de vrais serveurs HTTP (`php -S`) et résout de vraies épreuves ;
+`test-apache.sh` sert le paquet réel (`.htaccess` compris) derrière Apache et PHP-FPM sur
+127.0.0.1. Seul ce qui ne peut pas être prouvé localement reste à vérifier chez OVH
+(version d'Apache et modules du mutualisé, `Header` et `RewriteRule` honorés dans
+`.htaccess`, SSL, permissions du dossier privé, tirage git) : étape 8.
 
-### Défi interactif et délai maximal côté client
+### Épreuve côté client et délai maximal
 
-Le widget est rendu avec `appearance: "interaction-only"` et `execution: "execute"`
-(`src/download/obtainTurnstileToken.ts`) : invisible dans le cas nominal ; si Cloudflare
-exige une interaction (possible avec une clé en mode Managed ; jamais avec une clé en mode
-Invisible, qui n'affiche aucun widget), le défi apparaît **sous le bouton**, visible et
-cliquable, avec une consigne affichée et annoncée (`aria-live`). Le conteneur n'est plus
-`sr-only` (finding H-01 : un défi inséré dans un conteneur clippé à 0×0 était impossible à
-résoudre). Toutes les voies de non-résolution (`error-callback`, `expired-callback`,
-`timeout-callback`, `unsupported-callback`, exception) rejettent la vérification, et un
-**délai maximal côté client** (20 s, réarmé à 120 s quand une interaction est exigée)
-garantit que le bouton n'est jamais bloqué sur « Vérification en cours… » : message
-d'erreur annoncé, bouton réactivé, nouveau clic = widget neuf.
+Le widget est créé par programme au clic (`src/download/loadAltcha.ts`), en mode
+invisible, sans cookie (`credentials: "omit"`), avec l'algorithme SHA-256 exécuté dans un
+worker de même origine. Un **délai maximal de 60 s** (`AbortController`) garantit que le
+bouton n'est jamais bloqué sur « Vérification en cours… » : message d'erreur annoncé,
+bouton réactivé, nouveau clic = nouvelle épreuve. Un contexte sécurisé (HTTPS) est requis
+pour le calcul (`crypto.subtle`) : message dédié sinon.
 
 ## En-têtes HTTP de sécurité (CSP)
 
 `public/.htaccess` (copié tel quel dans `dist/` par Vite, appliqué par Apache à toutes les
 réponses, erreurs et endpoints PHP compris, via `Header always set`) pose la même politique
-que `public/_headers` (Cloudflare Pages, ancienne cible) ; `test-apache.sh` vérifie l'égalité
-caractère pour caractère de la CSP :
+que `public/_headers` (fichier d'en-têtes d'un hébergeur statique, non publié) ;
+`test-apache.sh` vérifie l'égalité caractère pour caractère de la CSP :
 
 | Directive | Valeur | Pourquoi |
 |---|---|---|
 | `default-src` | `'self'` | rien d'autre que la même origine par défaut |
-| `script-src` | `'self' https://challenges.cloudflare.com` | bundle Vite + `/theme-init.js` (thème posé avant le rendu, même origine ; aucun script inline dans `index.html`) + script Turnstile, directives requises par Cloudflare |
-| `frame-src` | `https://challenges.cloudflare.com` | iframe du défi Turnstile |
-| `style-src` | `'self' 'unsafe-inline'` | feuille Vite + styles posés à l'exécution : `'unsafe-inline'` conservé car le comportement du widget en mode interactif (styles injectés) n'est pas vérifiable sans clé réelle ; risque faible (pas d'exécution de script) — à resserrer à `'self'` après le contrôle navigateur de l'étape 8 si aucune violation n'apparaît |
+| `script-src` | `'self'` | bundle Vite, `/theme-init.js` (thème posé avant le rendu) et widget ALTCHA, tous de même origine ; aucun script inline, aucun tiers |
+| `worker-src` | `'self'` | worker de calcul de l'épreuve, de même origine ; aucun `blob:` |
+| `style-src` | `'self' 'unsafe-inline'` | feuille Vite + styles posés à l'exécution par le widget ; risque faible (pas d'exécution de script) |
 | `img-src` | `'self' data:` | favicon inline en `data:` (`index.html`) |
-| `font-src` | `'self'` | polices `@fontsource` empaquetées dans `dist/assets/` (aucune police distante, aucune police en `data:`) |
-| `connect-src` | `'self'` | seul `fetch` : `/verify-turnstile` (même origine) ; Turnstile n'en exige pas hors Pre-Clearance (désactivée) |
+| `font-src` | `'self'` | polices `@fontsource` empaquetées dans `dist/assets/` |
+| `connect-src` | `'self'` | seuls `fetch` : `/altcha` (même origine) |
 | `object-src` / `base-uri` / `form-action` / `frame-ancestors` | `'none'` / `'self'` / `'self'` / `'none'` | durcissement standard ; `X-Frame-Options: DENY` en doublon pour les anciens navigateurs |
 
 S'y ajoutent `X-Content-Type-Options: nosniff`, `Referrer-Policy:
 strict-origin-when-cross-origin` et `Strict-Transport-Security: max-age=31536000` (sans
-`includeSubDomains`). Le job CI `site` vérifie que `dist/_headers` existe, contient la CSP et
-ne cite **aucune** autre origine tierce que `https://challenges.cloudflare.com` (ni joker).
+`includeSubDomains`). La navigation vers `github.com` pour télécharger n'est pas une
+ressource chargée par la page : elle n'entre dans aucune directive.
 
-Le même `.htaccess` : réécrit `/verify-turnstile` et `/install-ping` vers leurs scripts ;
-renvoie `index.html` pour toute route sans extension qui n'est ni un fichier ni un dossier
-(`/telechargement`, `/confidentialite`…), un fichier à extension introuvable restant un 404 ;
-met en cache un an les fichiers à empreinte de `assets/` et jamais `index.html` ni
-`theme-init.js` ; déclare le type MIME du `.dmg` ; refuse l'accès direct à `_lib/`, aux
-fichiers cachés et aux `.dmg` de la racine web ; désactive le listing des dossiers.
+Le même `.htaccess` : réécrit `/altcha` et `/install-ping` vers leurs scripts ; renvoie
+`index.html` pour toute route sans extension qui n'est ni un fichier ni un dossier
+(`/telechargement`, `/confidentialite`…), un fichier à extension introuvable restant un
+404 ; met en cache un an les fichiers à empreinte de `assets/` et jamais `index.html` ni
+`theme-init.js` ; refuse l'accès direct à `_lib/`, aux fichiers cachés, aux `.dmg`, à la
+clé, au registre et au compteur ; désactive le listing des dossiers.
 
-En développement (`npm run dev`, sans `.env`), la clé de test Cloudflare « passe
-toujours » `1x00000000000000000000AA` est utilisée (aucune interaction requise : avec
-`interaction-only`, rien ne doit s'afficher) ; la clé de test « force un défi
-interactif » `3x00000000000000000000FF` permet de vérifier à la main l'affichage du défi
-sous le bouton (`VITE_TURNSTILE_SITE_KEY=3x00000000000000000000FF npm run dev`) ; les scripts
-PHP ne sont pas servis par Vite (utiliser `php -S` ou `test-apache.sh` pour un essai de bout
-en bout).
-
-## Ancienne cible : Cloudflare Pages (conservée, non utilisée)
-
-`functions/` (Pages Functions TypeScript, tests Vitest) et `public/_headers` restent dans le
-dépôt avec leurs tests, mais ne sont plus déployés (D-030). Leur contrat est celui des scripts
-PHP ci-dessus ; en cas de retour à Cloudflare Pages, racine `site`, build `npm ci && npm run build`,
-sortie `dist`, variables : voir l'historique du lot LOT-V2-13/14.
-
+En développement (`npm run dev`), Vite ne sert pas les scripts PHP : pour un essai de
+bout en bout, utiliser `php -S` sur un paquet construit ou `test-apache.sh`.
 
 ## Accessibilité
 
@@ -289,10 +292,11 @@ portée par la seule couleur ; texte courant 18 px ; cibles ≥ 44 px ; thème J
 Voir `DESIGN.md` : identité « Courrier fait maison », tokens OKLCH Jour/Nuit, paire
 de polices nommée (Fraunces / Atkinson Hyperlegible Next), motifs, anti-patterns évités.
 
-## Ce que LOT-33 n'implémente pas (volontairement)
+## Ce que le lot n'implémente pas (volontairement)
 
-- Aucun déploiement, aucun appel réseau vers OVH, Cloudflare ou GitHub : le paquet est
-  produit localement, le téléversement et le DNS sont l'affaire de l'utilisateur.
-- Pas de limitation de débit applicative par IP (la Pages Function d'origine n'en avait
-  une que si un binding Cloudflare optionnel était déclaré) : elle exigerait de stocker
-  des adresses IP, ce que REQ-042 écarte. Voir § Déploiement — OVH, étape 7.
+- Aucune publication, aucun appel réseau vers OVH ni GitHub : les scripts sont livrés et
+  répétés en local, la publication, le DNS et l'association git d'OVH sont l'affaire de
+  l'utilisateur.
+- Pas de limitation de débit applicative par IP : elle exigerait de stocker des adresses
+  IP, ce que REQ-042 écarte. L'épreuve (à usage unique, expirante) borne l'abus du bouton ;
+  une limite plus stricte se règle côté OVH.

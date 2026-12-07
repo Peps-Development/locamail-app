@@ -5,22 +5,16 @@ import { useGatedDownload } from "@/download/useGatedDownload";
 
 interface GatedDownloadButtonProps {
   productName: string;
-  /** Utilisé seulement si la réponse serveur n'indique pas de nom de fichier. */
-  artifactFilenameFallback: string;
 }
 
 /**
- * Bouton de téléchargement gardé par Cloudflare Turnstile (invisible,
- * cookieless — REQ-039, LOT-V2-13). Le conteneur du widget n'est PAS masqué
- * (`sr-only` le réduisait à 1×1 px clippé à zéro — finding H-01 de la revue) :
- * vide, il ne prend aucune place (`empty:hidden`) ; Cloudflare n'y affiche
- * son défi que s'il exige une interaction (`appearance: "interaction-only"`),
- * et ce défi est alors visible, cliquable et annoncé (voir
- * `obtainTurnstileToken.ts` et `site/README.md`).
+ * Bouton de téléchargement protégé par une épreuve de calcul hébergée par le
+ * site (REQ-039, LOT-34, D-032) : sans case à cocher, sans image, sans cookie,
+ * sans tiers. Le conteneur du widget n'affiche rien (le widget est invisible) ;
+ * il sert seulement de point d'attache et est vide hors du calcul.
  */
-export function GatedDownloadButton({ productName, artifactFilenameFallback }: GatedDownloadButtonProps) {
-  const { containerRef, status, errorMessage, interactionRequired, triggerDownload } =
-    useGatedDownload(artifactFilenameFallback);
+export function GatedDownloadButton({ productName }: GatedDownloadButtonProps) {
+  const { containerRef, status, errorMessage, triggerDownload } = useGatedDownload();
   const verifying = status === "verifying";
 
   return (
@@ -33,20 +27,11 @@ export function GatedDownloadButton({ productName, artifactFilenameFallback }: G
         )}
         {verifying ? "Vérification en cours…" : `Télécharger ${productName}`}
       </Button>
-      {interactionRequired && (
-        <p className="text-sm text-foreground">
-          Une vérification manuelle est requise : suivez l'instruction affichée ci-dessous.
-        </p>
-      )}
-      <div ref={containerRef} data-testid="turnstile-conteneur" className="empty:hidden" />
-      {/* Annonce de l'état de chargement pour les lecteurs d'écran — région
-          toujours présente (évite de perdre l'annonce suivante si elle est
-          ajoutée/retirée du DOM), visuellement masquée. */}
+      <div ref={containerRef} data-testid="altcha-conteneur" className="empty:hidden" />
+      {/* Région toujours présente (l'annonce suivante n'est pas perdue si elle
+          est ajoutée ou retirée du DOM), visuellement masquée. */}
       <p role="status" aria-live="polite" className="sr-only">
-        {verifying &&
-          (interactionRequired
-            ? "Vérification manuelle requise : suivez l'instruction affichée sous le bouton."
-            : "Vérification anti-robot invisible en cours, sans cookie de suivi.")}
+        {verifying && "Vérification en cours : un court calcul, sans cookie de suivi."}
       </p>
       {errorMessage && (
         <p role="alert" aria-live="assertive" className="text-sm text-destructive">

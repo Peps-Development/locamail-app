@@ -52,16 +52,16 @@ export default function LegalNotice() {
             </a>
           </p>
           <p>
-            Le site, le téléchargement de l’application et le compteur d’installation sont hébergés par OVH, en France.
-            Seule la vérification anti-robot avant téléchargement fait appel à un autre prestataire, Cloudflare
-            (Turnstile) ; il n’héberge rien.
+            Le site, la vérification anti-robot avant téléchargement et le compteur d’installation sont hébergés par OVH,
+            en France. Le fichier d’installation de l’application est publié sur GitHub (GitHub, Inc., États-Unis), dans
+            les Releases du dépôt public de {SITE_CONFIG.productName} : c’est GitHub qui le sert au visiteur.
           </p>
         </Bloc>
 
         <Bloc titre="Données personnelles et cookies">
           <p>
-            Ce site ne pose aucun cookie et ne mesure pas l’audience. Le traitement des données, y compris la
-            vérification anti-robot avant téléchargement, est décrit dans la{" "}
+            Ce site ne pose aucun cookie et ne mesure pas l’audience. Le traitement des données, y compris le
+            téléchargement de l’application, est décrit dans la{" "}
             <Link to="/confidentialite" className={lien}>
               politique de confidentialité
             </Link>

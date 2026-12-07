@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { isDeploymentPlaceholder, SITE_CONFIG } from "@/config";
 import Home from "@/pages/Home";
@@ -39,8 +39,11 @@ describe("Page d'accueil (AC-V2-062)", () => {
     );
   });
 
-  it("ne charge jamais le script Turnstile sur l'accueil (REQ-039 — seulement sur /telechargement, au clic)", () => {
+  it("ne charge ni ne contacte l'épreuve de calcul sur l'accueil (REQ-039 — seulement sur /telechargement, au clic)", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderHome();
-    expect(document.querySelector('script[src*="challenges.cloudflare.com"]')).toBeNull();
+    expect(document.querySelector("altcha-widget")).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 });

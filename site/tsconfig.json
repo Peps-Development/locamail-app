@@ -29,9 +29,5 @@
 
     "types": ["vite/client", "node"]
   },
-  // "functions" (LOT-V2-13) : Pages Functions Cloudflare, jamais bundlées par
-  // Vite (seul `src/` l'est) mais couvertes par `tsc --noEmit` (npm run
-  // build) — types locaux dans `functions/types.ts`, pas de dépendance
-  // @cloudflare/workers-types (voir site/functions/types.ts).
-  "include": ["src", "vite.config.ts", "privacyPolicyPlugin.ts", "functions"]
+  "include": ["src", "vite.config.ts", "privacyPolicyPlugin.ts"]
 }

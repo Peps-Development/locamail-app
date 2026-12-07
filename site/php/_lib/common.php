@@ -3,13 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Socle commun des deux endpoints PHP du site (LOT-33, avenant D-030).
+ * Socle commun des endpoints PHP du site (LOT-33 D-030, révisé LOT-34 D-032).
  *
- * `verify-turnstile.php` et `install-ping.php` remplacent les Pages Functions
- * `site/functions/*.ts` (même contrat : méthodes, corps acceptés, codes et
- * corps de réponse) sur l'hébergement mutualisé OVH (Apache, PHP 8, sans
- * Composer). Ce fichier ne contient que ce que les deux partagent : la
- * réponse JSON d'erreur, la lecture bornée du corps, la configuration privée.
+ * `altcha.php` (épreuve de calcul avant téléchargement) et `install-ping.php`
+ * (compteur d'installations) tournent sur l'hébergement mutualisé OVH (Apache,
+ * PHP 8, sans Composer). Ce fichier ne contient que ce que les deux partagent :
+ * la réponse JSON d'erreur, la lecture bornée du corps, le dossier privé.
  *
  * Séparation (REQ-042) : rien ici ne lit ni n'écrit de contenu de mail ; les
  * deux endpoints ne communiquent ni entre eux ni avec l'app autrement que
@@ -46,13 +45,24 @@ function lm_json_error(int $status, string $error, ?string $message = null, arra
     exit;
 }
 
+/**
+ * Refuse (405) toute méthode hors de la liste, sans rien lire de la requête.
+ *
+ * @param list<string> $allowed
+ */
+function lm_require_method(array $allowed): string
+{
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    if (!in_array($method, $allowed, true)) {
+        lm_json_error(405, 'methode_non_autorisee', 'Méthode non autorisée.', ['Allow: ' . implode(', ', $allowed)]);
+    }
+    return $method;
+}
+
 /** Refuse (405) toute méthode autre que POST, sans rien lire de la requête. */
 function lm_require_post(): void
 {
-    $method = $_SERVER['REQUEST_METHOD'] ?? '';
-    if ($method !== 'POST') {
-        lm_json_error(405, 'methode_non_autorisee', 'Méthode non autorisée.', ['Allow: POST']);
-    }
+    lm_require_method(['POST']);
 }
 
 /**
@@ -74,10 +84,12 @@ function lm_read_body(int $maxBytes): ?string
 }
 
 /**
- * Dossier privé (hors de la racine web) : fichier de configuration, compteur
- * d'installation, artefact de téléchargement. `LOCAMAIL_PRIVATE_DIR` le fixe ;
- * à défaut, `locamail-private/` à la racine du compte d'hébergement, soit trois
- * niveaux au-dessus de ce fichier (`~/www/<site>/_lib/` → `~/locamail-private/`).
+ * Dossier privé (hors de la racine web) : clé de l'épreuve, épreuves déjà
+ * utilisées, compteur d'installations. `LOCAMAIL_PRIVATE_DIR` le fixe (tests) ;
+ * à défaut, c'est le VOISIN du dossier du site : avec l'intégration Git du
+ * multisite OVH, le site vit dans `~/locamail-www/` (donc ce fichier dans
+ * `~/locamail-www/_lib/`) et le dossier privé est `~/locamail-private/`, jamais
+ * dans la racine web ni au-dessus du compte.
  */
 function lm_private_dir(): string
 {
@@ -85,45 +97,22 @@ function lm_private_dir(): string
     if (is_string($fromEnv) && $fromEnv !== '') {
         return rtrim($fromEnv, '/');
     }
-    return dirname(__DIR__, 3) . '/locamail-private';
+    return dirname(__DIR__, 2) . '/locamail-private';
 }
 
 /**
- * Charge `<dossier privé>/config.php` (un `return [...]`). Absent ou invalide
- * → tableau vide : chaque endpoint refuse alors en fail-closed. Le secret
- * Turnstile peut aussi venir de la variable d'environnement
- * `TURNSTILE_SECRET_KEY` (le fichier prime).
- *
- * @return array<string, mixed>
+ * Le dossier privé, créé en 0700 s'il manque (le déploiement par Git ne le
+ * contient pas) ; `null` s'il est impossible à créer ou à écrire (les
+ * endpoints refusent alors, en fail-closed).
  */
-function lm_load_config(): array
+function lm_ensure_private_dir(): ?string
 {
-    $config = [];
-    $file = lm_private_dir() . '/config.php';
-    if (is_file($file) && is_readable($file)) {
-        $loaded = (static function (string $path): mixed {
-            return include $path;
-        })($file);
-        if (is_array($loaded)) {
-            $config = $loaded;
-        }
+    $dir = lm_private_dir();
+    if (!is_dir($dir)) {
+        $previous = umask(0077);
+        @mkdir($dir, 0700, true);
+        umask($previous);
+        clearstatcache(true, $dir);
     }
-    if (!isset($config['turnstile_secret']) || !is_string($config['turnstile_secret']) || $config['turnstile_secret'] === '') {
-        $fromEnv = getenv('TURNSTILE_SECRET_KEY');
-        if (is_string($fromEnv) && $fromEnv !== '') {
-            $config['turnstile_secret'] = $fromEnv;
-        }
-    }
-    return $config;
-}
-
-/**
- * Valeur de configuration de type chaîne non vide, sinon null.
- *
- * @param array<string, mixed> $config
- */
-function lm_config_string(array $config, string $key): ?string
-{
-    $value = $config[$key] ?? null;
-    return is_string($value) && $value !== '' ? $value : null;
+    return is_dir($dir) && is_writable($dir) ? $dir : null;
 }

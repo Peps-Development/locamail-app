@@ -1,264 +1,293 @@
 /**
- * Flux complet du bouton de téléchargement gardé par Turnstile (REQ-039,
- * LOT-V2-13) : script chargé seulement à la demande, succès, échec annoncé.
- * `window.turnstile` et `fetch` sont entièrement mockés — aucun appel réseau
- * réel, aucune dépendance à un compte Cloudflare.
+ * Flux complet du bouton de téléchargement protégé par l'épreuve de calcul du
+ * site (REQ-039, LOT-34, D-032) : widget chargé seulement au clic, succès,
+ * refus du serveur, délai dépassé, URL refusée. Le widget ALTCHA (un élément
+ * personnalisé) et `fetch` sont remplacés : aucun calcul réel, aucun réseau.
+ * Le calcul réel contre le vrai PHP est rejoué par `tests/qa` et la capture
+ * Chrome de `outputs/lot/evidence/LOT-34/`.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ALTCHA_DEADLINE_MS, DOWNLOAD_URL_PREFIX } from "@/download/altchaConfig";
 import { GatedDownloadButton } from "@/download/GatedDownloadButton";
-import { TURNSTILE_TOKEN_DEADLINE_MS } from "@/download/obtainTurnstileToken";
-import type { TurnstileApi, TurnstileRenderOptions } from "@/download/turnstileTypes";
 
-const SCRIPT_ID = "cf-turnstile-script";
+const loadAltchaMock = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const startDownloadMock = vi.hoisted(() => vi.fn<(url: string) => void>());
 
-type FakeOutcome =
-  | { token: string }
-  | { error: string }
-  | { callback: "expired-callback" | "unsupported-callback" }
-  /** Cloudflare exige une interaction, puis le défi expire sans réponse. */
-  | { interactiveThen: "timeout-callback" }
-  /** Cloudflare exige une interaction et le visiteur ne répond jamais. */
-  | { interactiveForever: true }
-  /** Le widget ne déclenche jamais aucun callback. */
-  | { never: true };
+vi.mock("@/download/loadAltcha", () => ({ loadAltcha: loadAltchaMock }));
+vi.mock("@/download/startDownload", () => ({ startDownload: startDownloadMock }));
+
+const GOOD_URL = `${DOWNLOAD_URL_PREFIX}LocaMail.dmg`;
+
+interface FakeBehavior {
+  verify: (options: { controller: AbortController }) => Promise<{ payload: string } | null>;
+  configured: Record<string, unknown>[];
+  created: number;
+  lateMethods: boolean;
+  neverReady: boolean;
+}
+
+const behavior: FakeBehavior = { verify: async () => ({ payload: "charge-utile" }), configured: [], created: 0, lateMethods: false, neverReady: false };
 
 /**
- * Simule la résolution du widget Turnstile : `render()` mémorise les
- * options, `execute()` déclenche le(s) callback(s) approprié(s) de façon
- * asynchrone (fidèle au vrai cycle `execution: "execute"`).
+ * Le vrai widget (élément personnalisé Svelte) n'expose `configure` et `verify` qu'après sa
+ * connexion au document, un tour de boucle plus tard : une première version du client les
+ * appelait tout de suite et échouait dans Chrome. `behavior.lateMethods` rejoue ce délai.
  */
-function fakeTurnstileApi(outcome: FakeOutcome): TurnstileApi & { removed: string[] } {
-  let savedOptions: TurnstileRenderOptions | undefined;
-  const removed: string[] = [];
-  return {
-    removed,
-    render: (_container, options) => {
-      savedOptions = options;
-      return "widget-de-test";
-    },
-    execute: (container) => {
-      queueMicrotask(() => {
-        if ("token" in outcome) {
-          savedOptions?.callback?.(outcome.token);
-        } else if ("error" in outcome) {
-          savedOptions?.["error-callback"]?.(outcome.error);
-        } else if ("callback" in outcome) {
-          savedOptions?.[outcome.callback]?.();
-        } else if ("interactiveThen" in outcome || "interactiveForever" in outcome) {
-          // Cloudflare insère son défi interactif dans le conteneur.
-          (container as HTMLElement).appendChild(document.createElement("iframe"));
-          savedOptions?.["before-interactive-callback"]?.();
-          if ("interactiveThen" in outcome) {
-            savedOptions?.["timeout-callback"]?.();
-          }
-        }
-      });
-    },
-    reset: () => {},
-    remove: (widgetId) => {
-      removed.push(String(widgetId));
-    },
-  };
-}
+class FakeAltchaWidget extends HTMLElement {
+  configure?: (config: Record<string, unknown>) => Promise<void>;
+  verify?: (options: { controller: AbortController }) => Promise<{ payload: string } | null>;
 
-/** Observateurs actifs — tous déconnectés après chaque test (aucune fuite entre tests). */
-const activeObservers: MutationObserver[] = [];
-
-/** Observe l'ajout du `<script>` Turnstile et simule son chargement réseau. */
-function installFakeScriptLoad(api: TurnstileApi): MutationObserver {
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      for (const node of Array.from(mutation.addedNodes)) {
-        if (node instanceof HTMLScriptElement && node.id === SCRIPT_ID) {
-          window.turnstile = api;
-          node.dispatchEvent(new Event("load"));
-        }
-      }
+  constructor() {
+    super();
+    behavior.created += 1;
+    const install = (): void => {
+      this.configure = async (config) => {
+        behavior.configured.push(config);
+      };
+      this.verify = (options) => behavior.verify(options);
+    };
+    if (behavior.neverReady) {
+      return;
     }
-  });
-  observer.observe(document.head, { childList: true });
-  activeObservers.push(observer);
-  return observer;
+    if (behavior.lateMethods) {
+      window.setTimeout(install, 5);
+    } else {
+      install();
+    }
+  }
 }
+
+if (!customElements.get("altcha-widget")) {
+  customElements.define("altcha-widget", FakeAltchaWidget);
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  document.getElementById(SCRIPT_ID)?.remove();
-  delete window.turnstile;
-  // jsdom n'implémente pas createObjectURL/revokeObjectURL, et logue un
-  // avertissement "navigation to another Document" sur un vrai .click() —
-  // on vérifie le déclenchement du téléchargement sans dépendre de la
-  // navigation réelle (hors de portée de jsdom, pas du comportement testé ici).
-  URL.createObjectURL = vi.fn(() => "blob:fake-url");
-  URL.revokeObjectURL = vi.fn();
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  behavior.verify = async () => ({ payload: "charge-utile" });
+  behavior.configured = [];
+  behavior.created = 0;
+  behavior.lateMethods = false;
+  behavior.neverReady = false;
+  loadAltchaMock.mockReset().mockResolvedValue(undefined);
+  startDownloadMock.mockReset();
+  fetchMock = vi.fn(async () => jsonResponse({ url: GOOD_URL }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("isSecureContext", true);
 });
 
 afterEach(() => {
-  activeObservers.splice(0).forEach((observer) => observer.disconnect());
-  document.getElementById(SCRIPT_ID)?.remove();
-  delete window.turnstile;
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
-function renderAndClick(): void {
-  render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
+function renderButton(): void {
+  render(<GatedDownloadButton productName="LocaMail" />);
+}
+
+function clickDownload(): void {
   fireEvent.click(screen.getByRole("button", { name: /Télécharger LocaMail/ }));
 }
 
-describe("GatedDownloadButton — REQ-039 (Turnstile invisible, cookieless)", () => {
-  it("ne charge le script Turnstile qu'après un clic (jamais au rendu initial)", () => {
-    render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
-
-    expect(document.getElementById(SCRIPT_ID)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /Télécharger LocaMail/ }));
-
-    expect(document.getElementById(SCRIPT_ID)).not.toBeNull();
-    const script = document.getElementById(SCRIPT_ID) as HTMLScriptElement;
-    expect(script.src).toBe("https://challenges.cloudflare.com/turnstile/v0/api.js");
-  });
-
-  it("jeton valide → appelle /verify-turnstile sans cookie (credentials: omit) et déclenche le téléchargement", async () => {
-    const observer = installFakeScriptLoad(fakeTurnstileApi({ token: "jeton-valide" }));
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(new Blob(["contenu"]), {
-        status: 200,
-        headers: { "content-disposition": 'attachment; filename="LocaMail.dmg"' },
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
-    fireEvent.click(screen.getByRole("button", { name: /Télécharger LocaMail/ }));
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/verify-turnstile",
-      expect.objectContaining({ method: "POST", credentials: "omit" }),
-    );
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toEqual({ token: "jeton-valide" });
-
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    observer.disconnect();
-  });
-
-  it("vérification refusée par la fonction edge → message d'erreur annoncé (role=alert), bouton réactivé", async () => {
-    const observer = installFakeScriptLoad(fakeTurnstileApi({ token: "jeton-quelconque" }));
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ error: "jeton_invalide", message: "Vérification anti-robot échouée." }),
-        { status: 403, headers: { "content-type": "application/json" } },
-      ),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
-    fireEvent.click(screen.getByRole("button", { name: /Télécharger LocaMail/ }));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/Vérification anti-robot échouée/);
-    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).not.toBeDisabled();
-    observer.disconnect();
-  });
-
-  it("échec du widget Turnstile lui-même (error-callback) → message d'erreur annoncé, aucun appel réseau", async () => {
-    const observer = installFakeScriptLoad(fakeTurnstileApi({ error: "network-error" }));
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
-    fireEvent.click(screen.getByRole("button", { name: /Télécharger LocaMail/ }));
-
-    await screen.findByRole("alert");
+describe("GatedDownloadButton — REQ-039 (épreuve de calcul hébergée par le site, sans cookie)", () => {
+  it("ne charge le widget et ne contacte le site qu'après un clic (jamais au rendu initial)", () => {
+    renderButton();
+    expect(loadAltchaMock).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
-    observer.disconnect();
+    expect(document.querySelector("altcha-widget")).toBeNull();
+
+    clickDownload();
+    expect(loadAltchaMock).toHaveBeenCalledTimes(1);
   });
 
-  it("annonce l'état de vérification via une région aria-live polite pendant le chargement", () => {
-    installFakeScriptLoad(fakeTurnstileApi({ token: "jeton-valide" }));
-    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+  it("succès : épreuve invisible sans cookie, solution envoyée à /altcha, navigation vers la Release GitHub", async () => {
+    renderButton();
+    clickDownload();
 
-    render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
-    fireEvent.click(screen.getByRole("button", { name: /Télécharger LocaMail/ }));
+    await waitFor(() => expect(startDownloadMock).toHaveBeenCalledWith(GOOD_URL));
 
-    expect(screen.getByRole("status")).toHaveTextContent(/Vérification anti-robot invisible en cours/);
+    expect(behavior.configured).toHaveLength(1);
+    expect(behavior.configured[0]).toMatchObject({
+      challenge: "/altcha",
+      credentials: "omit",
+      display: "invisible",
+      auto: "off",
+      humanInteractionSignature: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/altcha");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("omit");
+    expect(JSON.parse(String(init.body))).toEqual({ payload: "charge-utile" });
+    expect(document.querySelector("altcha-widget")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).toBeEnabled();
   });
 
-  it("le conteneur du widget n'est pas masqué par sr-only (un défi interactif doit pouvoir s'afficher)", () => {
-    render(<GatedDownloadButton artifactFilenameFallback="LocaMail.dmg" productName="LocaMail" />);
+  it("bloque le bouton pendant le calcul et n'envoie qu'une seule solution", async () => {
+    let finish: (value: { payload: string }) => void = () => {};
+    behavior.verify = () => new Promise((resolve) => (finish = resolve));
+    renderButton();
+    clickDownload();
 
-    const container = screen.getByTestId("turnstile-conteneur");
-    expect(container).not.toHaveClass("sr-only");
+    const bouton = await screen.findByRole("button", { name: /Vérification en cours/ });
+    expect(bouton).toBeDisabled();
+    fireEvent.click(bouton);
+    expect(behavior.created).toBe(1);
+    expect(screen.getByRole("status")).toHaveTextContent(/Vérification en cours/);
+
+    await act(async () => finish({ payload: "p" }));
+    await waitFor(() => expect(startDownloadMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("Cloudflare exige une interaction → défi visible dans le conteneur et consigne affichée/annoncée", async () => {
-    installFakeScriptLoad(fakeTurnstileApi({ interactiveForever: true }));
-    vi.stubGlobal("fetch", vi.fn());
+  it("refus « épreuve expirée » : message d'expiration annoncé, aucun téléchargement", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ error: "epreuve_expiree", message: "x" }, 403));
+    renderButton();
+    clickDownload();
 
-    renderAndClick();
-
-    expect(await screen.findByText(/Une vérification manuelle est requise/)).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/Vérification manuelle requise/);
-    expect(screen.getByTestId("turnstile-conteneur").querySelector("iframe")).not.toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/a expiré/);
+    expect(startDownloadMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).toBeEnabled();
   });
 
-  it("défi interactif expiré (timeout-callback) → message d'erreur, bouton réactivé, widget retiré, aucun appel réseau (H-01)", async () => {
-    const api = fakeTurnstileApi({ interactiveThen: "timeout-callback" });
-    installFakeScriptLoad(api);
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+  it.each([
+    ["solution invalide", jsonResponse({ error: "solution_invalide" }, 403)],
+    ["épreuve déjà utilisée", jsonResponse({ error: "epreuve_deja_utilisee" }, 403)],
+    ["serveur indisponible", jsonResponse({ error: "configuration_manquante" }, 503)],
+    ["réponse non JSON", new Response("<html>", { status: 500 })],
+  ])("refus du serveur (%s) : message générique, aucun téléchargement", async (_nom, reponse) => {
+    fetchMock.mockResolvedValue(reponse);
+    renderButton();
+    clickDownload();
 
-    renderAndClick();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/La vérification n'a pas abouti/);
+    expect(startDownloadMock).not.toHaveBeenCalled();
+  });
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/n'a pas abouti à temps/);
-    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).not.toBeDisabled();
-    expect(screen.queryByText(/Une vérification manuelle est requise/)).toBeNull();
-    expect(api.removed).toContain("widget-de-test");
+  it.each([
+    ["autre domaine", "https://exemple.invalid/LocaMail.dmg"],
+    ["http au lieu de https", GOOD_URL.replace("https:", "http:")],
+    ["autre dépôt", "https://github.com/autre/depot/releases/latest/download/LocaMail.dmg"],
+    ["version figée au lieu de la dernière", "https://github.com/Peps-Development/locamail-app/releases/download/v0/LocaMail.dmg"],
+    ["paramètre en plus", `${GOOD_URL}?x=1`],
+    ["identifiant dans l'URL", GOOD_URL.replace("https://", "https://u:p@")],
+    ["pas une chaîne", 42],
+  ])("refuse de naviguer vers une URL inattendue (%s)", async (_nom, url) => {
+    fetchMock.mockResolvedValue(jsonResponse({ url }));
+    renderButton();
+    clickDownload();
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(startDownloadMock).not.toHaveBeenCalled();
+  });
+
+  it("refuse une réponse sans URL", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    renderButton();
+    clickDownload();
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(startDownloadMock).not.toHaveBeenCalled();
+  });
+
+  it("le widget n'expose ses méthodes qu'un tour de boucle après sa connexion : le client attend", async () => {
+    behavior.lateMethods = true;
+    renderButton();
+    clickDownload();
+
+    await waitFor(() => expect(startDownloadMock).toHaveBeenCalledWith(GOOD_URL));
+    expect(behavior.configured).toHaveLength(1);
+  });
+
+  it("widget qui n'expose jamais ses méthodes : message générique, widget retiré", async () => {
+    behavior.lateMethods = true;
+    behavior.neverReady = true;
+    renderButton();
+    clickDownload();
+
+    expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent(/La vérification n'a pas abouti/);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.querySelector("altcha-widget")).toBeNull();
   });
 
-  it("jeton expiré avant usage (expired-callback) → message d'erreur, bouton réactivé", async () => {
-    installFakeScriptLoad(fakeTurnstileApi({ callback: "expired-callback" }));
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+  it("calcul sans résultat : message générique, rien n'est envoyé au serveur", async () => {
+    behavior.verify = async () => null;
+    renderButton();
+    clickDownload();
 
-    renderAndClick();
-
-    await screen.findByRole("alert");
-    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).not.toBeDisabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/La vérification n'a pas abouti/);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.querySelector("altcha-widget")).toBeNull();
   });
 
-  it("navigateur non supporté (unsupported-callback) → message dédié", async () => {
-    installFakeScriptLoad(fakeTurnstileApi({ callback: "unsupported-callback" }));
-    vi.stubGlobal("fetch", vi.fn());
+  it("calcul qui lève une erreur : message générique, widget retiré", async () => {
+    behavior.verify = async () => {
+      throw new Error("calcul impossible");
+    };
+    renderButton();
+    clickDownload();
 
-    renderAndClick();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(/navigateur n'est pas pris en charge/);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.querySelector("altcha-widget")).toBeNull();
   });
 
-  it("widget muet (aucun callback) → délai maximal côté client dépassé, message d'erreur, bouton réactivé", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    installFakeScriptLoad(fakeTurnstileApi({ never: true }));
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+  it("délai maximal : le calcul est interrompu et le bouton est de nouveau utilisable", async () => {
+    vi.useFakeTimers();
+    behavior.verify = ({ controller }) =>
+      new Promise((resolve) => controller.signal.addEventListener("abort", () => resolve(null)));
+    renderButton();
+    clickDownload();
 
-    renderAndClick();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ALTCHA_DEADLINE_MS - 1);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: /Vérification en cours/ })).toBeDisabled();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(TURNSTILE_TOKEN_DEADLINE_MS);
+      await vi.advanceTimersByTimeAsync(2);
     });
-
-    expect(screen.getByRole("alert")).toHaveTextContent(/n'a pas abouti à temps/);
-    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).not.toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/pas abouti à temps/);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.querySelector("altcha-widget")).toBeNull();
+    expect(screen.getByRole("button", { name: /Télécharger LocaMail/ })).toBeEnabled();
+  });
+
+  it("page non sécurisée : message explicite, rien n'est chargé", async () => {
+    vi.stubGlobal("isSecureContext", false);
+    renderButton();
+    clickDownload();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/https:\/\/locamail\.fr/);
+    expect(loadAltchaMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("chargement du widget en échec : message générique, nouvel essai possible au clic suivant", async () => {
+    loadAltchaMock.mockRejectedValueOnce(new Error("réseau"));
+    renderButton();
+    clickDownload();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/La vérification n'a pas abouti/);
+    expect(startDownloadMock).not.toHaveBeenCalled();
+
+    clickDownload();
+    await waitFor(() => expect(startDownloadMock).toHaveBeenCalledWith(GOOD_URL));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ne contient aucune mention de Cloudflare ni de Turnstile", () => {
+    renderButton();
+    expect(document.body.textContent).not.toMatch(/Cloudflare|Turnstile/i);
+    expect(document.querySelector('script[src*="cloudflare"]')).toBeNull();
   });
 });

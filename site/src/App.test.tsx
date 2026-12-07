@@ -64,15 +64,15 @@ describe("Routage du site", () => {
     expect(screen.getAllByText(SITE_CONFIG.publisherName).length).toBeGreaterThan(0);
   });
 
-  it("les mentions légales nomment OVH comme hébergeur, Cloudflare seulement pour Turnstile (D-030, AC-084)", () => {
+  it("les mentions légales nomment OVH comme hébergeur du site et GitHub pour le seul fichier, sans Cloudflare (D-032, AC-085)", () => {
     renderRoute("/mentions-legales");
     const bloc = screen.getByRole("heading", { level: 2, name: "Hébergement" }).closest("section");
     expect(bloc).not.toBeNull();
     const hebergement = within(bloc as HTMLElement);
     expect(hebergement.getByText(/OVH SAS, 2 rue Kellermann, 59100 Roubaix, France/)).toBeVisible();
     expect(hebergement.getByRole("link", { name: "www.ovhcloud.com" })).toHaveAttribute("href", "https://www.ovhcloud.com");
-    expect(hebergement.getByText(/Cloudflare\s+\(Turnstile\)/)).toBeVisible();
-    expect(hebergement.queryByText(/Cloudflare Pages|San Francisco/)).toBeNull();
+    expect(hebergement.getByText(/publié sur GitHub \(GitHub, Inc\./)).toBeVisible();
+    expect(hebergement.queryByText(/Cloudflare|Turnstile/)).toBeNull();
   });
 
   it("le pied de page porte le contact peps-development.com et le lien « Code source » du dépôt dédié (D-030, AC-084)", () => {

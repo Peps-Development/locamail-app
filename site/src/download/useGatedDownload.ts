@@ -1,179 +1,125 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { loadTurnstileScript } from "@/download/loadTurnstileScript";
-import { obtainTurnstileToken, TurnstileTokenError } from "@/download/obtainTurnstileToken";
-import { getTurnstileSiteKey, TURNSTILE_VERIFY_ENDPOINT } from "@/download/turnstileConfig";
-import type { TurnstileApi } from "@/download/turnstileTypes";
+import { ALTCHA_ENDPOINT, isAllowedDownloadUrl } from "@/download/altchaConfig";
+import { SolveChallengeError, solveChallenge } from "@/download/solveChallenge";
+import { startDownload } from "@/download/startDownload";
 
 export type GatedDownloadStatus = "idle" | "verifying" | "error";
 
-const MESSAGE_CLE_MANQUANTE =
-  "Le téléchargement protégé n'est pas configuré sur cet environnement.";
-const MESSAGE_GENERIQUE = "Vérification anti-robot échouée. Rechargez la page et réessayez.";
+const MESSAGE_GENERIQUE =
+  "La vérification n'a pas abouti. Rechargez la page et réessayez.";
 const MESSAGE_DELAI_DEPASSE =
-  "La vérification anti-robot n'a pas abouti à temps. Cliquez de nouveau sur « Télécharger » pour réessayer.";
-const MESSAGE_NAVIGATEUR_NON_SUPPORTE =
-  "Votre navigateur n'est pas pris en charge par la vérification anti-robot. Essayez avec un navigateur à jour.";
+  "La vérification n'a pas abouti à temps. Cliquez de nouveau sur « Télécharger » pour réessayer.";
+const MESSAGE_CONTEXTE_NON_SECURISE =
+  "Votre navigateur n'autorise pas la vérification sur une page non sécurisée. Ouvrez le site en https://locamail.fr.";
+const MESSAGE_EPREUVE_EXPIREE =
+  "La vérification a expiré. Cliquez de nouveau sur « Télécharger » pour réessayer.";
 
 /**
- * Flux de téléchargement gardé par Turnstile (REQ-039, LOT-V2-13) :
- * 1. Au clic, charge le script Turnstile à la demande (jamais avant,
- *    jamais sur une autre page — voir `loadTurnstileScript.ts`).
- * 2. Rend le widget (`appearance: "interaction-only"`, `execution: "execute"`
- *    — voir `obtainTurnstileToken.ts`) : invisible dans le cas nominal, rendu
- *    visible et cliquable si Cloudflare exige une interaction
- *    (`interactionRequired`), avec un délai maximal côté client — aucune voie
- *    de non-résolution du widget ne laisse le bouton bloqué (H-01).
- * 3. Envoie le jeton obtenu à `verify-turnstile` (même origine,
- *    `credentials: "omit"` — cookieless par construction, REQ-039).
- * 4. Si la fonction edge accepte, transforme la réponse en téléchargement de
- *    fichier (`Blob` → lien `blob:` temporaire) — ce qui a pour effet
- *    secondaire de rendre l'attribut `download` fiable même si l'artefact
- *    réel est proxyfié depuis une autre origine côté serveur (contrairement
- *    au lien `<a href>` direct de LOT-V2-12, cf. finding L-01 de la revue de
- *    ce lot).
+ * Flux de téléchargement protégé par une épreuve de calcul (REQ-039, LOT-34,
+ * D-032) :
+ * 1. Au clic seulement, charge le widget ALTCHA et résout l'épreuve émise par
+ *    le site (`GET /altcha`, même origine, sans cookie) : un calcul de
+ *    quelques instants, invisible, aucun tiers contacté.
+ * 2. Envoie la solution à `POST /altcha` (`credentials: "omit"`).
+ * 3. Si le serveur l'accepte, il renvoie l'URL de la Release GitHub du
+ *    `.dmg` ; le client ne navigue que vers une URL de la dernière Release du
+ *    dépôt public (`isAllowedDownloadUrl`), jamais vers une autre.
  *
- * Échec à n'importe quelle étape → `status: "error"` avec un message en
- * français, jamais de téléchargement déclenché (fail-closed côté client,
- * en complément du fail-closed côté fonction edge).
+ * Échec à n'importe quelle étape : `status: "error"` avec un message en
+ * français, aucun téléchargement déclenché (fail-closed). Aucune de ces
+ * étapes ne laisse le bouton bloqué : le calcul est borné dans le temps.
  */
-export function useGatedDownload(artifactFilenameFallback: string) {
+export function useGatedDownload() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const widgetIdRef = useRef<string | undefined>(undefined);
   const [status, setStatus] = useState<GatedDownloadStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [interactionRequired, setInteractionRequired] = useState(false);
+  const mounted = useRef(true);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
-      if (widgetIdRef.current && window.turnstile) {
-        window.turnstile.remove(widgetIdRef.current);
-      }
+      mounted.current = false;
     };
   }, []);
 
   const triggerDownload = useCallback(async () => {
+    const host = containerRef.current;
     setStatus("verifying");
     setErrorMessage(null);
-
-    const siteKey = getTurnstileSiteKey();
-    if (!siteKey) {
-      setStatus("error");
-      setErrorMessage(MESSAGE_CLE_MANQUANTE);
-      return;
-    }
-    const container = containerRef.current;
-    if (!container) {
+    if (!host) {
       setStatus("error");
       setErrorMessage(MESSAGE_GENERIQUE);
       return;
     }
-
     try {
-      const turnstile = await loadTurnstileScript();
-      removeWidget(turnstile, widgetIdRef);
-
-      let token: string;
-      try {
-        token = await obtainTurnstileToken({
-          turnstile,
-          container,
-          siteKey,
-          onInteractionChange: setInteractionRequired,
-          onWidgetRendered: (widgetId) => {
-            widgetIdRef.current = widgetId;
-          },
-        });
-      } finally {
-        // Jeton obtenu ou échec : le widget (éventuellement devenu visible)
-        // n'a plus de raison d'être affiché ; un nouveau clic le re-rend.
-        removeWidget(turnstile, widgetIdRef);
-      }
-
-      const response = await fetch(TURNSTILE_VERIFY_ENDPOINT, {
+      const payload = await solveChallenge(host);
+      const response = await fetch(ALTCHA_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        credentials: "omit", // cookieless par construction (REQ-039)
-        body: JSON.stringify({ token }),
+        credentials: "omit", // sans cookie par construction (REQ-039)
+        body: JSON.stringify({ payload }),
       });
-
       if (!response.ok) {
-        setStatus("error");
-        setErrorMessage(await readErrorMessage(response));
-        return;
+        throw new ServerRefusal(await readErrorCode(response));
       }
-
-      const blob = await response.blob();
-      const filename = extractFilename(response.headers.get("content-disposition")) ?? artifactFilenameFallback;
-      saveBlob(blob, filename);
-      setStatus("idle");
+      const body: unknown = await response.json();
+      const url = isUrlBody(body) ? body.url : undefined;
+      if (!isAllowedDownloadUrl(url)) {
+        throw new ServerRefusal(null);
+      }
+      if (mounted.current) {
+        setStatus("idle");
+      }
+      startDownload(url);
     } catch (error) {
-      setStatus("error");
-      setErrorMessage(messageForFailure(error));
+      if (mounted.current) {
+        setStatus("error");
+        setErrorMessage(messageForFailure(error));
+      }
     }
-  }, [artifactFilenameFallback]);
+  }, []);
 
-  return { containerRef, status, errorMessage, interactionRequired, triggerDownload };
+  return { containerRef, status, errorMessage, triggerDownload };
 }
 
-function removeWidget(turnstile: TurnstileApi, widgetIdRef: RefObject<string | undefined>): void {
-  if (widgetIdRef.current) {
-    turnstile.remove(widgetIdRef.current);
-    widgetIdRef.current = undefined;
+class ServerRefusal extends Error {
+  constructor(readonly code: string | null) {
+    super(code ?? "reponse_inattendue");
+    this.name = "ServerRefusal";
   }
 }
 
 function messageForFailure(error: unknown): string {
-  if (!(error instanceof TurnstileTokenError)) {
-    return MESSAGE_GENERIQUE;
-  }
-  switch (error.reason) {
-    case "delai_maximal_depasse":
-    case "defi_interactif_expire":
-      return MESSAGE_DELAI_DEPASSE;
-    case "navigateur_non_supporte":
-      return MESSAGE_NAVIGATEUR_NON_SUPPORTE;
-    default:
-      return MESSAGE_GENERIQUE;
-  }
-}
-
-async function readErrorMessage(response: Response): Promise<string> {
-  try {
-    const body: unknown = await response.json();
-    if (isMessageBody(body)) {
-      return body.message;
+  if (error instanceof SolveChallengeError) {
+    switch (error.reason) {
+      case "delai_maximal_depasse":
+        return MESSAGE_DELAI_DEPASSE;
+      case "contexte_non_securise":
+        return MESSAGE_CONTEXTE_NON_SECURISE;
+      default:
+        return MESSAGE_GENERIQUE;
     }
-  } catch {
-    // Réponse non-JSON — message générique ci-dessous.
+  }
+  if (error instanceof ServerRefusal && error.code === "epreuve_expiree") {
+    return MESSAGE_EPREUVE_EXPIREE;
   }
   return MESSAGE_GENERIQUE;
 }
 
-function isMessageBody(value: unknown): value is { message: string } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "message" in value &&
-    typeof (value as { message: unknown }).message === "string"
-  );
-}
-
-function extractFilename(contentDisposition: string | null): string | null {
-  if (!contentDisposition) {
-    return null;
+async function readErrorCode(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && "error" in body) {
+      const code = (body as { error: unknown }).error;
+      return typeof code === "string" ? code : null;
+    }
+  } catch {
+    // Réponse non JSON : message générique.
   }
-  const match = /filename="?([^";]+)"?/i.exec(contentDisposition);
-  return match?.[1] ?? null;
+  return null;
 }
 
-function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+function isUrlBody(value: unknown): value is { url: unknown } {
+  return typeof value === "object" && value !== null && "url" in value;
 }

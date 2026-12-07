@@ -126,5 +126,5 @@ Animations douces et utiles : enveloppes qui volent vers les casiers, étoiles, 
 
 ```bash
 npx @google/design.md lint DESIGN.md   # optionnel (Rule 6)
-npm run lint && npm test && VITE_TURNSTILE_SITE_KEY=factice npm run build
+npm run lint && npm test && npm run build
 ```

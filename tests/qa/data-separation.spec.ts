@@ -170,24 +170,43 @@ describe("REQ-042 : le site ne peut recevoir aucun contenu de mail (AC-V2-063, A
     expect(offenders.map(rel)).toEqual([]);
   });
 
-  it("le site n'émet de requête que vers sa propre fonction de vérification", () => {
+  it("le site n'émet de requête que vers sa propre épreuve /altcha", () => {
     const callers = siteSrc
       .filter((f) => /\bfetch\s*\(/.test(readFileSync(f, "utf8")))
       .map((f) => rel(f).split(path.sep).join("/"));
     expect(callers).toEqual(["site/src/download/useGatedDownload.ts"]);
+    const config = readFileSync(path.join(root, "site/src/download/altchaConfig.ts"), "utf8");
+    expect(config).toMatch(/ALTCHA_ENDPOINT\s*=\s*"\/altcha"/);
   });
 
-  it("les fonctions edge ne lisent que le jeton Turnstile et le corps {\"v\":1}", () => {
-    const pingFull = readFileSync(path.join(root, "site/functions/install-ping.ts"), "utf8");
-    // Code seul : la doc de tête cite justement les en-têtes que la fonction ne lit pas.
-    const ping = pingFull.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    expect(ping).toContain('z.object({ v: z.literal(1) }).strict()');
-    expect(ping).not.toMatch(/request\.headers|headers\.get|CF-Connecting-IP/);
-    const verify = readFileSync(path.join(root, "site/functions/verify-turnstile.ts"), "utf8");
-    // Seuls hôtes appelés : Cloudflare (siteverify) et l'artefact configuré côté serveur.
-    const hosts = [...verify.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
-    expect(new Set(hosts.filter((h) => !/^(www\.)?(example|cloudflare)\./.test(h)))).toEqual(
-      new Set(["challenges.cloudflare.com"]),
-    );
+  it("les scripts PHP ne lisent ni IP, ni en-tête, ni cookie, et n'appellent aucun réseau", () => {
+    const phpFiles = [
+      ...walk(path.join(root, "site/php"), (f) => f.endsWith(".php")).filter(
+        (f) => !f.includes(`${path.sep}tests${path.sep}`),
+      ),
+    ];
+    expect(phpFiles.length).toBeGreaterThanOrEqual(4);
+    for (const file of phpFiles) {
+      // Code seul : la doc de tête cite justement ce que le script ne lit pas.
+      const code = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*(\/\/|#).*$/gm, "");
+      expect(code, rel(file)).not.toMatch(
+        /REMOTE_ADDR|HTTP_[A-Z_]+|X_FORWARDED|_COOKIE|getallheaders|apache_request_headers|curl_init|fsockopen|stream_socket_client/,
+      );
+      expect(code, rel(file)).not.toMatch(/(file_get_contents|fopen|copy|file)\(\s*['"]https?:/);
+      // Seule variable serveur lue : la méthode HTTP.
+      const server = [...code.matchAll(/\$_SERVER\[\s*'([A-Z_]+)'\s*\]/g)].map((m) => m[1]);
+      expect(new Set(server), rel(file)).toEqual(server.length ? new Set(["REQUEST_METHOD"]) : new Set());
+    }
+  });
+
+  it("le ping n'accepte que le corps {\"v\":1} ; l'épreuve n'envoie que l'adresse de la Release", () => {
+    const ping = readFileSync(path.join(root, "site/php/install-ping.php"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(ping).toMatch(/count\(\$fields\) !== 1 \|\| !array_key_exists\('v', \$fields\)/);
+    expect(ping).toMatch(/\$fields\['v'\] === 1/);
+    const altcha = readFileSync(path.join(root, "site/php/altcha.php"), "utf8");
+    const hosts = [...altcha.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
+    expect(new Set(hosts)).toEqual(new Set(["github.com"]));
   });
 });

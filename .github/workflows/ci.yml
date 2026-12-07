@@ -110,66 +110,38 @@ jobs:
         run: npm test
 
       - name: Type-check + build
-        # Clé de site factice (publique par nature, jamais un secret) : sans
-        # elle, le build de production replie `getTurnstileSiteKey()` sur
-        # `undefined` et élimine tout le flux Turnstile comme code mort — l'audit
-        # ci-dessous ne verrait alors jamais le code réellement livré en
-        # production (LOT-V2-13).
-        env:
-          VITE_TURNSTILE_SITE_KEY: ci-audit-cle-de-site-factice
         run: npm run build
 
       - name: Audit des URL externes du bundle (REQ-042 — aucun tiers inattendu)
-        # Allowlist : namespaces XML/SVG/MathML et liens de doc embarqués par
-        # React/React Router eux-mêmes (pas des appels réseau), le placeholder
-        # documenté sur le domaine réservé .invalid (src/config.ts), et —
-        # depuis LOT-V2-13 — l'URL exacte du script Turnstile
-        # (challenges.cloudflare.com/turnstile/v0/api.js), seul tiers que ce
-        # site charge, et seulement à la demande sur /telechargement (jamais
-        # sur l'accueil — voir site/README.md § Flux de données). L'URL de
-        # vérification serveur (.../turnstile/v0/siteverify) et l'emplacement
-        # réel de l'artefact ne doivent JAMAIS apparaître ici : ils vivent
-        # uniquement dans site/functions/verify-turnstile.ts, jamais bundlé
-        # par Vite. Toute AUTRE URL ici est un tiers inattendu — à réviser
-        # explicitement dès LOT-V2-14/15 (ping, fournisseur newsletter) quand
-        # de vraies destinations apparaîtront.
-        # LOT-V2-16 : trois LIENS cliquables de la politique de confidentialité
-        # (jamais chargés par la page) — politique Google API Services User
-        # Data Policy, DPA Cloudflare, CNIL — autorisés à l'URL exacte.
-        #
-        # `dist/_headers` (CSP Cloudflare Pages, copié depuis site/public/) est
-        # audité à part avec une allowlist PLUS stricte : il ne doit nommer
-        # qu'une seule origine tierce, exactement `https://challenges.cloudflare.com`
-        # (script-src/frame-src de Turnstile) — exclu du scan du bundle
-        # uniquement parce que la CSP cite des origines, pas des URL complètes.
+        # D-032 : plus de Cloudflare. L'anti-robot est une épreuve ALTCHA
+        # auto-hébergée (widget intégré au bundle, vérification en PHP sur
+        # l'hébergement) : le site ne charge plus AUCUNE ressource tierce.
+        # Allowlist : namespaces XML/SVG/MathML et liens de doc/erreur
+        # embarqués par React, React Router et le widget ALTCHA (Svelte),
+        # jamais appelés ; le lien d'attribution altcha.org ; les liens
+        # cliquables des pages légales (Google API Services User Data Policy,
+        # DPA GitHub, CNIL, OVHcloud, dépôt source public) ; le domaine du site.
         run: |
-          MATCHES=$(grep -rEoh --exclude=_headers 'https?://[^"'"'"'<> )`]+' dist/ | sort -u || true)
+          MATCHES=$(grep -rEoh --exclude=.htaccess --exclude=_headers 'https?://[^"'"'"'<> )`]+' dist/ | sort -u || true)
           echo "$MATCHES"
-          UNEXPECTED=$(echo "$MATCHES" | grep -v -E '^(http://localhost$|https?://www\.w3\.org/|https://react\.dev/|https://reactrouter\.com/|https://challenges\.cloudflare\.com/turnstile/v0/api\.js$|https://developers\.google\.com/terms/api-services-user-data-policy$|https://www\.cloudflare\.com/cloudflare-customer-dpa/$|https://www\.cnil\.fr$|https://[a-z0-9.-]+\.invalid/)' || true)
+          UNEXPECTED=$(echo "$MATCHES" | grep -v -E '^(http://localhost$|https?://www\.w3\.org/|https://react\.dev/|https://reactrouter\.com/|https://svelte\.dev/e/|https://altcha\.org/?$|https://developers\.google\.com/terms/api-services-user-data-policy$|https://github\.com/customer-terms/github-data-protection-agreement$|https://github\.com/Peps-Development/locamail-app$|https://www\.cnil\.fr$|https://www\.ovhcloud\.com$|https://locamail\.fr\.?$)' || true)
           if [ -n "$UNEXPECTED" ]; then
             echo "URL externe inattendue dans le bundle du site :"
             echo "$UNEXPECTED"
             exit 1
           fi
-          # Le flux Turnstile doit être présent (sinon l'audit est vide de sens),
-          # et rien de serveur ne doit fuiter côté client (LOT-V2-13).
-          grep -rqF 'challenges.cloudflare.com/turnstile/v0/api.js' dist/assets/ \
-            || { echo "Flux Turnstile absent du bundle — audit non représentatif"; exit 1; }
-          if grep -rlE 'siteverify|TURNSTILE_SECRET_KEY|ARTIFACT_BUCKET|DOWNLOAD_ARTIFACT_URL|1x00000000000000000000AA' dist/; then
-            echo "Élément serveur ou clé de test Turnstile présent dans le bundle client"
+          # Aucune trace de Cloudflare/Turnstile, aucun élément serveur côté client.
+          if grep -rliE 'cloudflare|turnstile|siteverify|altcha-hmac|ALTCHA_HMAC|DOWNLOAD_ARTIFACT_URL' dist/; then
+            echo "Trace Cloudflare/Turnstile ou élément serveur présent dans le bundle client"
             exit 1
           fi
-          # En-têtes de sécurité (finding I-01) : présents, CSP posée, et seule
-          # origine tierce citée = challenges.cloudflare.com (aucun chemin, aucun
-          # autre hôte, aucun joker).
-          test -f dist/_headers || { echo "dist/_headers absent (site/public/_headers non copié)"; exit 1; }
-          grep -qE '^  Content-Security-Policy: .*script-src ' dist/_headers \
-            || { echo "CSP absente de dist/_headers"; exit 1; }
-          HEADER_URLS=$(grep -Eoh 'https?://[^ ;"'"'"'<>)`]+' dist/_headers | sort -u || true)
-          echo "$HEADER_URLS"
-          UNEXPECTED_HEADER_URLS=$(echo "$HEADER_URLS" | grep -v -E '^https://challenges\.cloudflare\.com$' || true)
-          if [ -n "$UNEXPECTED_HEADER_URLS" ] || grep -qE '(^|[ ;])\*([ ;]|$)|https?:\*|\*\.' dist/_headers; then
-            echo "Origine inattendue (ou joker) dans dist/_headers :"
-            echo "$UNEXPECTED_HEADER_URLS"
+          # En-têtes de sécurité (Apache, OVH) : CSP posée, aucune origine tierce.
+          test -f dist/.htaccess || { echo "dist/.htaccess absent (site/public/.htaccess non copié)"; exit 1; }
+          grep -qE 'Content-Security-Policy "default-src .self.' dist/.htaccess \
+            || { echo "CSP absente de dist/.htaccess"; exit 1; }
+          CSP=$(grep -E 'Content-Security-Policy' dist/.htaccess)
+          if echo "$CSP" | grep -qE 'https?://|\*'; then
+            echo "Origine tierce ou joker dans la CSP :"
+            echo "$CSP"
             exit 1
           fi

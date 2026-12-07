@@ -76,27 +76,29 @@ Le programme qui le reçoit ne lit ni votre adresse IP, ni votre navigateur, ni 
 
 Le site est hébergé par **OVH SAS** (hébergement mutualisé, données traitées en France). Pour afficher les pages, OVH traite techniquement votre adresse IP et tient les journaux techniques d'accès que la loi impose aux hébergeurs ; l'éditeur ne les exploite pas, n'active aucune mesure d'audience, et le site ne pose aucun cookie.
 
-**Vérification anti-robot (Cloudflare Turnstile).** Avant le téléchargement, un défi invisible vérifie que la demande ne vient pas d'un robot. Finalité : lutter contre les téléchargements automatisés abusifs. Base légale : notre **intérêt légitime** à protéger le service. Le défi fonctionne **sans cookie** (l'option « Pre-Clearance », qui poserait le cookie `cf_clearance`, n'est pas activée). Cloudflare n'intervient que pour cette vérification : le jeton produit par votre navigateur et votre adresse IP lui sont transmis (par votre navigateur, puis par le serveur du site pour contrôler le jeton) pour cette seule vérification, puis ne sont pas conservés par l'éditeur. Cloudflare n'héberge ni le site, ni le téléchargement, ni le compteur.
+**Vérification anti-robot.** Avant le téléchargement, votre navigateur effectue un court calcul (une épreuve de calcul) que le site lui propose : il écarte les téléchargements automatisés abusifs. Base légale : notre **intérêt légitime** à protéger le service. L'épreuve est émise et contrôlée par le site lui-même, **sans cookie** et sans aucun service tiers : ni case à cocher, ni image, ni jeton transmis à un tiers. Le site ne retient de la vérification que l'identifiant aléatoire de l'épreuve (pour qu'elle ne serve qu'une fois), supprimé à son expiration ; il ne contient ni votre adresse IP, ni aucune donnée sur vous.
+
+**Téléchargement.** Une fois l'épreuve réussie, votre navigateur télécharge le fichier d'installation depuis les **Releases GitHub** du dépôt public de LocaMail. C'est GitHub qui sert le fichier : GitHub reçoit alors votre adresse IP, comme pour tout téléchargement, et agit selon sa propre politique de confidentialité. L'éditeur ne reçoit aucune information sur ce téléchargement.
 
 ## Sous-traitants et destinataires
 
 | Tiers                     | Rôle                                                                                    | Données                                                    | Garanties                                                                                                                              |
 | ------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| OVH SAS (Roubaix, France) | Sous-traitant : hébergement du site, service du téléchargement, compteur d'installation | Adresse IP (technique), journaux d'accès, compteur anonyme | Hébergement en France, soumis au droit de l'Union européenne ; contrat d'hébergement OVH incluant son accord de traitement des données |
-| Cloudflare, Inc.          | Sous-traitant : vérification Turnstile uniquement                                       | Adresse IP (technique), jeton Turnstile                    | [Accord de traitement des données Cloudflare (DPA)](https://www.cloudflare.com/cloudflare-customer-dpa/)                               |
+| OVH SAS (Roubaix, France) | Sous-traitant : hébergement du site, vérification avant téléchargement, compteur d'installation | Adresse IP (technique), journaux d'accès, compteur anonyme | Hébergement en France, soumis au droit de l'Union européenne ; contrat d'hébergement OVH incluant son accord de traitement des données |
+| GitHub, Inc.              | Hébergeur du fichier d'installation (Releases du dépôt public) : sert le téléchargement au visiteur | Adresse IP (technique) lors du téléchargement              | [Accord de protection des données GitHub (DPA)](https://github.com/customer-terms/github-data-protection-agreement)                   |
 
 Aucun autre destinataire ne reçoit de données de la part de l'éditeur. Aucune donnée n'est vendue, louée ni utilisée à des fins publicitaires.
 
 ## Transferts hors de l'Union européenne
 
-Le site, le téléchargement et le compteur d'installation sont hébergés en France. Pour la seule vérification Turnstile, Cloudflare peut traiter le jeton et l'adresse IP hors de l'Union européenne, notamment aux États-Unis. Ces transferts sont encadrés par le **Data Privacy Framework UE–États-Unis**, auquel Cloudflare est certifié, et à défaut par les **clauses contractuelles types** de la Commission européenne intégrées à son DPA.
+Le site, la vérification avant téléchargement et le compteur d'installation sont hébergés en France. Pour le seul téléchargement du fichier d'installation, GitHub peut traiter votre adresse IP hors de l'Union européenne, notamment aux États-Unis. Ces transferts sont encadrés par le **Data Privacy Framework UE–États-Unis**, et à défaut par les **clauses contractuelles types** de la Commission européenne intégrées à l'accord de protection des données de GitHub.
 
 ## Durées de conservation
 
 | Donnée                                        | Durée                                                                                             |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Données de l'app sur votre Mac                | Sous votre contrôle : 90 jours par défaut (réglable), effacement ou désinstallation à tout moment |
-| Jeton Turnstile et adresse IP de vérification | Le temps de la vérification ; non conservés par l'éditeur                                         |
+| Identifiant d'épreuve de vérification         | Jusqu'à l'expiration de l'épreuve (cinq minutes), puis supprimé à la vérification suivante ; sans lien avec vous |
 | Journaux techniques d'accès du site           | Tenus par OVH selon les obligations légales des hébergeurs ; non exploités par l'éditeur          |
 | Compteur d'installation                       | Un seul nombre cumulé, sans date ni identifiant, conservé tant que le site existe                 |
 

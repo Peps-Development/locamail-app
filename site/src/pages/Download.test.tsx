@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { isDeploymentPlaceholder, SITE_CONFIG } from "@/config";
 import Download from "@/pages/Download";
@@ -13,7 +13,7 @@ function renderDownload() {
   );
 }
 
-describe("Page de téléchargement (REQ-038, REQ-039 — Turnstile invisible cookieless)", () => {
+describe("Page de téléchargement (REQ-038, REQ-039 — épreuve de calcul hébergée par le site, sans cookie)", () => {
   it("propose un bouton de téléchargement gardé, jamais un lien direct vers l'artefact", () => {
     renderDownload();
     const bouton = screen.getByRole("button", { name: new RegExp(`Télécharger ${SITE_CONFIG.productName}`) });
@@ -24,15 +24,19 @@ describe("Page de téléchargement (REQ-038, REQ-039 — Turnstile invisible coo
     expect(document.querySelector('a[download]')).toBeNull();
   });
 
-  it("ne charge jamais le script Turnstile au simple rendu de la page (seulement à la demande, au clic)", () => {
+  it("ne charge ni ne contacte l'épreuve au simple rendu de la page (seulement au clic)", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderDownload();
-    expect(document.getElementById("cf-turnstile-script")).toBeNull();
-    expect(document.querySelector('script[src*="challenges.cloudflare.com"]')).toBeNull();
+    expect(document.querySelector("altcha-widget")).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+    expect(document.querySelector('script[src^="http"]')).toBeNull();
   });
 
-  it("explique la vérification anti-robot et lie la politique de confidentialité", () => {
+  it("explique le court calcul sans tiers ni cookie et lie la politique de confidentialité", () => {
     renderDownload();
-    expect(screen.getByText(/vérification anti-robot invisible/i)).toBeVisible();
+    expect(screen.getByText(/court calcul, fait par votre navigateur et sans cookie de suivi/i)).toBeVisible();
+    expect(screen.queryByText(/Cloudflare|Turnstile/i)).toBeNull();
     const lien = screen.getByRole("link", { name: /politique de confidentialité/i });
     expect(lien).toHaveAttribute("href", "/confidentialite");
   });

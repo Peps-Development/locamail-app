@@ -8,9 +8,6 @@ import { GatedDownloadButton } from "@/download/GatedDownloadButton";
 
 const SANS = ["Sans compte", "Sans paiement", "Sans connexion obligatoire"] as const;
 
-/** Nom de fichier de repli si la réponse serveur n'en précise pas (voir `useGatedDownload`). */
-const ARTEFACT_NOM_REPLI = "LocaMail.dmg";
-
 const CONFIGURATION_REQUISE = [
   "Un Mac avec puce Apple (M1, M2, M3, M4…)",
   "16 Go de mémoire ou plus",
@@ -86,18 +83,15 @@ export default function Download() {
               Fichier .dmg pour Mac à puce Apple
             </p>
             {/*
-              Turnstile (REQ-039, LOT-V2-13) : le bouton ne pointe pas vers une
-              URL d'artefact connue du client — l'emplacement réel du fichier
-              n'existe à aucun moment dans ce bundle (voir
-              `site/functions/verify-turnstile.ts` et `site/README.md`).
+              Épreuve de calcul hébergée par le site (REQ-039, LOT-34, D-032) :
+              le bouton ne pointe vers aucune URL de fichier ; le serveur ne
+              rend l'adresse de la Release GitHub qu'à une solution valable
+              (voir `site/php/altcha.php` et `site/README.md`).
             */}
-            <GatedDownloadButton
-              productName={SITE_CONFIG.productName}
-              artifactFilenameFallback={ARTEFACT_NOM_REPLI}
-            />
+            <GatedDownloadButton productName={SITE_CONFIG.productName} />
             <p className="mt-5 text-sm text-muted-foreground">
-              Une vérification anti-robot invisible (Cloudflare Turnstile), sans cookie de suivi,
-              précède le téléchargement — voir la{" "}
+              Un court calcul, fait par votre navigateur et sans cookie de suivi, précède le
+              téléchargement : il écarte les robots, sans service tiers — voir la{" "}
               <Link
                 to="/confidentialite"
                 className="font-semibold text-foreground underline underline-offset-4"

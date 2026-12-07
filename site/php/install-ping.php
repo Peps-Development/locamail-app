@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * `POST /install-ping` — REQ-040, REQ-042 (LOT-33, avenant D-030).
+ * `POST /install-ping` — REQ-040, REQ-042 (LOT-33, avenant D-030 ; LOT-34, D-032).
  *
- * Réécriture PHP de `site/functions/install-ping.ts`, même contrat : reçoit le
+ * Contrat de l'ancienne fonction Pages `install-ping.ts` (supprimée au LOT-34) : reçoit le
  * ping d'installation anonyme, opt-in, émis au plus une fois par installation
  * par l'app (`src-tauri/src/install_ping.rs`) et incrémente un compteur dans un
  * fichier hors de la racine web (verrou `flock` exclusif).
@@ -50,9 +50,9 @@ function lm_handle_install_ping(): void
         lm_json_error(400, 'corps_invalide');
     }
 
-    $dir = lm_private_dir();
-    if (!is_dir($dir)) {
-        error_log('install-ping: dossier privé introuvable — ping non compté');
+    $dir = lm_ensure_private_dir();
+    if ($dir === null) {
+        error_log('install-ping: dossier privé introuvable ou non inscriptible — ping non compté');
         lm_json_error(503, 'compteur_non_configure');
     }
     if (!lm_increment_counter($dir . '/' . LM_COUNTER_FILENAME)) {
