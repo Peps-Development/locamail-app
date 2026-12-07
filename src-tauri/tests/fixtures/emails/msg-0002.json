@@ -1,0 +1,36 @@
+{
+  "id": "msg-0002",
+  "threadId": "thread-0002",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000003000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "compta@fournisseur-test.fr"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "URGENT : blocage de compte dans 24h"
+      },
+      {
+        "name": "Date",
+        "value": "Mon, 18 Nov 2024 09:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 165,
+      "data": "Qm9uam91ciwKClNhbnMgcsOpZ3VsYXJpc2F0aW9uIHNvdXMgMjRoLCBsJ2FjY8OocyDDoCB2b3RyZSBjb21wdGUgZm91cm5pc3NldXIgc2VyYSBzdXNwZW5kdS4gTWVyY2kgZGUgdHJhaXRlciBjZSBwb2ludCBlbiBwcmlvcml0w6kuCgpTZXJ2aWNlIGNvbXB0YSAoZXhlbXBsZSBmaWN0aWYp"
+    }
+  },
+  "_fixture_note": "urgent"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "msg-0015",
+  "threadId": "thread-0015",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000016000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "communaute@reseau-test.org"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Newsletter mensuelle de la communauté"
+      },
+      {
+        "name": "Date",
+        "value": "Thu, 21 Nov 2024 07:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 122,
+      "data": "Qm9uam91ciwKClJldHJvdXZleiBsZXMgdGVtcHMgZm9ydHMgZHUgbW9pcyBkYW5zIG5vdHJlIGNvbW11bmF1dMOpIChjb250ZW51IGZpY3RpZiBkZSB0ZXN0KS4KCsOAIGJpZW50w7R0IChleGVtcGxlIGZpY3RpZik"
+    }
+  },
+  "_fixture_note": "newsletter"
+}

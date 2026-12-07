@@ -1,0 +1,438 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Identité « Courrier fait maison » — locamail.fr (voir site/DESIGN.md).
+ *
+ * Deux ambiances, un même système :
+ *   - Jour  : papier crème + encre bleu nuit + rouge timbre (accent unique).
+ *   - Nuit  : bleu nuit profond + papier clair + rouge timbre éclairci.
+ * OKLCH uniquement (.claude/rules/design-system.md, Rule 1). Le thème suit le
+ * réglage du système par défaut ; un choix explicite (Auto / Jour / Nuit) est
+ * posé AVANT le premier rendu par public/theme-init.js (pas de flash).
+ */
+
+@layer base {
+  :root {
+    /* Papier, encre, timbre */
+    --background: oklch(0.968 0.016 82);
+    --foreground: oklch(0.25 0.045 262);
+
+    --card: oklch(0.99 0.008 85);
+    --card-foreground: oklch(0.25 0.045 262);
+    --popover: oklch(0.99 0.008 85);
+    --popover-foreground: oklch(0.25 0.045 262);
+
+    /* Accent unique : terre cuite (adouci le 2026-12-04). Blanc dessus = 4,8:1 (WCAG AA). */
+    --primary: oklch(0.56 0.14 38);
+    --primary-foreground: oklch(0.99 0.006 85);
+    /* Variante texte de l'accent pour petits textes sur papier (≥ 4,5:1). */
+    --primary-ink: oklch(0.5 0.14 36);
+    --primary-soft: oklch(0.92 0.04 45);
+    /* Survol du bouton principal : un cran plus sombre (texte blanc ≥ 5,9:1). */
+    --primary-hover: oklch(0.51 0.13 38);
+
+    --secondary: oklch(0.93 0.022 80);
+    --secondary-foreground: oklch(0.25 0.045 262);
+    --muted: oklch(0.93 0.022 80);
+    --muted-foreground: oklch(0.44 0.035 262);
+    --accent: oklch(0.93 0.022 80);
+    --accent-foreground: oklch(0.25 0.045 262);
+
+    --destructive: oklch(0.5 0.19 27);
+    --destructive-foreground: oklch(0.99 0.006 85);
+
+    --border: oklch(0.85 0.028 78);
+    --input: oklch(0.85 0.028 78);
+    --ring: oklch(0.5 0.14 36);
+
+    --success: oklch(0.47 0.11 155);
+    --success-foreground: oklch(0.99 0.006 85);
+    --success-muted: oklch(0.93 0.04 155);
+
+    /* Teintes des trois casiers (données de catégorie, pas des accents) :
+       même encre en texte, distinguées aussi par libellé et motif. */
+    --tray-act: oklch(0.9 0.055 35);
+    --tray-keep: oklch(0.9 0.035 262);
+    --tray-read: oklch(0.92 0.06 88);
+
+    /* Bandeau « encre » : section contrastée qui inverse papier et encre. */
+    --ink-band: oklch(0.25 0.045 262);
+    --ink-band-foreground: oklch(0.96 0.016 82);
+    --ink-band-muted: oklch(0.8 0.03 262);
+    --ink-band-accent: oklch(0.78 0.1 45);
+
+    /* Ciel de l'illustration du hero */
+    --sky-body: oklch(0.86 0.12 75);
+
+    --radius: 1rem;
+
+    /* Élévation : ombres douces teintées encre, jamais d'ombre dure décalée. */
+    --shadow-xs: 0 1px 2px oklch(0.25 0.045 262 / 0.08);
+    --shadow-card:
+      0 1px 2px oklch(0.25 0.045 262 / 0.05), 0 18px 40px -20px oklch(0.25 0.045 262 / 0.22);
+    --shadow-lift:
+      0 2px 6px oklch(0.25 0.045 262 / 0.06), 0 30px 60px -28px oklch(0.25 0.045 262 / 0.32);
+  }
+
+  .dark {
+    --background: oklch(0.2 0.035 264);
+    --foreground: oklch(0.95 0.015 85);
+
+    --card: oklch(0.245 0.04 264);
+    --card-foreground: oklch(0.95 0.015 85);
+    --popover: oklch(0.245 0.04 264);
+    --popover-foreground: oklch(0.95 0.015 85);
+
+    --primary: oklch(0.74 0.095 45);
+    --primary-foreground: oklch(0.19 0.035 264);
+    --primary-ink: oklch(0.8 0.09 45);
+    --primary-soft: oklch(0.32 0.045 45);
+    --primary-hover: oklch(0.79 0.09 45);
+
+    --secondary: oklch(0.28 0.042 264);
+    --secondary-foreground: oklch(0.95 0.015 85);
+    --muted: oklch(0.28 0.042 264);
+    --muted-foreground: oklch(0.78 0.025 85);
+    --accent: oklch(0.28 0.042 264);
+    --accent-foreground: oklch(0.95 0.015 85);
+
+    --destructive: oklch(0.72 0.15 27);
+    --destructive-foreground: oklch(0.19 0.035 264);
+
+    --border: oklch(0.36 0.045 264);
+    --input: oklch(0.36 0.045 264);
+    --ring: oklch(0.8 0.09 45);
+
+    --success: oklch(0.78 0.13 155);
+    --success-foreground: oklch(0.19 0.035 264);
+    --success-muted: oklch(0.3 0.05 155);
+
+    --tray-act: oklch(0.35 0.06 42);
+    --tray-keep: oklch(0.34 0.055 262);
+    --tray-read: oklch(0.37 0.055 85);
+
+    /* En Nuit, le bandeau reste sombre (un cran plus profond que le fond) :
+       plus d'alternance crème / nuit qui donnait l'impression de changer de site. */
+    --ink-band: oklch(0.165 0.03 264);
+    --ink-band-foreground: oklch(0.95 0.015 85);
+    --ink-band-muted: oklch(0.78 0.025 85);
+    --ink-band-accent: oklch(0.8 0.09 45);
+
+    --sky-body: oklch(0.93 0.03 90);
+
+    --shadow-xs: 0 1px 2px oklch(0.1 0.02 264 / 0.4);
+    --shadow-card:
+      0 1px 2px oklch(0.1 0.02 264 / 0.35), 0 18px 40px -20px oklch(0.08 0.02 264 / 0.7);
+    --shadow-lift:
+      0 2px 6px oklch(0.1 0.02 264 / 0.35), 0 30px 60px -28px oklch(0.08 0.02 264 / 0.8);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+    /* Ancres sous l'en-tête collant : le focus et la cible restent visibles
+       (WCAG 2.4.11 Focus Not Obscured). */
+    scroll-padding-top: 6rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    /* Corps à 18 px : le public visé n'est pas technique et souvent plus âgé
+       (recommandation 16 px minimum, 19 px pour un public âgé — health.gov). */
+    font-size: 1.125rem;
+    line-height: 1.6;
+    transition:
+      background-color 0.35s ease,
+      color 0.35s ease;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    font-optical-sizing: auto;
+    font-variation-settings:
+      "SOFT" 60,
+      "WONK" 0;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+    border-radius: 0.35rem;
+  }
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--foreground);
+  }
+  /* Bascule de thème : dévoilement circulaire (View Transitions, cf. useTheme). */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html.theme-transition body {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Italique « manuscrite » du display : la touche signature des titres. */
+  .display-italic {
+    font-style: italic;
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
+    color: var(--primary-ink);
+  }
+
+  /* Sur le bandeau inversé, l'italique garde la couleur du texte (contraste). */
+  .bg-inkband .display-italic {
+    color: inherit;
+  }
+
+  /* Bord dentelé de timbre, sans image : la grille de trous (masque radial
+     répété) ne perce que la marge intérieure ; la zone de contenu reste
+     pleine grâce au second calque de masque limité à content-box. */
+  .stamp-edge {
+    --perf: 8px;
+    --stamp-holes: radial-gradient(circle at center, transparent 2.2px, black 2.7px) 0 0 /
+      var(--perf) var(--perf) round;
+    -webkit-mask:
+      var(--stamp-holes),
+      linear-gradient(black, black) content-box;
+    mask:
+      var(--stamp-holes),
+      linear-gradient(black, black) content-box;
+    padding: var(--perf);
+  }
+  /* Fin contour + ombre douce qui épousent les dents (filtre appliqué après le masque). */
+  .stamp {
+    filter: drop-shadow(0 0 0.5px var(--border))
+      drop-shadow(0 6px 10px oklch(0.25 0.045 262 / 0.18));
+  }
+
+  /* Papier à lettre : fines lignes horizontales. */
+  .letter-paper {
+    background-color: var(--card);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 2.15rem,
+      var(--border) 2.15rem,
+      var(--border) calc(2.15rem + 1px)
+    );
+  }
+
+  /* Grain très léger du papier (dégradés radiaux, aucune image distante). */
+  .paper-grain {
+    background-image:
+      radial-gradient(
+        circle at 20% 10%,
+        color-mix(in oklch, var(--primary-soft) 55%, transparent) 0,
+        transparent 38%
+      ),
+      radial-gradient(
+        circle at 85% 0%,
+        color-mix(in oklch, var(--tray-read) 55%, transparent) 0,
+        transparent 30%
+      );
+  }
+
+  /* Révélation brève et discrète au défilement (NN/g : « unobtrusive, brief,
+     and subtle ») ; désactivée si mouvement réduit. */
+  .reveal {
+    transition:
+      opacity 0.45s ease-out,
+      transform 0.45s ease-out;
+  }
+  .reveal[data-hidden="true"] {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  /* ---- Illustration du hero (SVG) ---- */
+  .ill-stroke {
+    stroke: var(--foreground);
+  }
+  .ill-ink {
+    fill: var(--foreground);
+  }
+  .ill-paper {
+    fill: var(--card);
+  }
+  .ill-bg {
+    fill: var(--background);
+  }
+  .ill-accent {
+    fill: var(--primary);
+  }
+  .ill-accent-soft {
+    fill: var(--primary-soft);
+  }
+  .ill-act {
+    fill: var(--tray-act);
+  }
+  .ill-keep {
+    fill: var(--tray-keep);
+  }
+  .ill-read {
+    fill: var(--tray-read);
+  }
+  .ill-muted {
+    fill: var(--muted-foreground);
+  }
+  .ill-sky {
+    fill: var(--sky-body);
+  }
+  .ill-night {
+    display: none;
+  }
+  .dark .ill-night {
+    display: inline;
+  }
+  .dark .ill-day {
+    display: none;
+  }
+  .ill-window-light {
+    fill: var(--tray-read);
+  }
+  .dark .ill-window-light {
+    fill: var(--primary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fly {
+      transform-box: fill-box;
+      animation: fly 9s cubic-bezier(0.45, 0, 0.25, 1) infinite both;
+    }
+    .fly-2 {
+      animation-delay: 3s;
+    }
+    .fly-3 {
+      animation-delay: 6s;
+    }
+    .twinkle {
+      animation: twinkle 3.5s ease-in-out infinite;
+    }
+    .twinkle-2 {
+      animation-delay: 1.2s;
+    }
+    .float-slow {
+      animation: float 7s ease-in-out infinite;
+    }
+    .caret::after {
+      content: "";
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      margin-left: 2px;
+      vertical-align: text-bottom;
+      background: var(--primary);
+      animation: blink 1s steps(1) infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Version statique : les enveloppes « volantes » restent masquées, les
+       casiers sont déjà remplis. */
+    .fly {
+      display: none;
+    }
+  }
+
+  /* ---- Astre cliquable du hero (bascule Jour ↔ Nuit) ---- */
+  .celestial {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .sky-toggle:hover + svg .celestial,
+  .sky-toggle:focus-visible + svg .celestial {
+    transform: scale(1.12) rotate(-8deg);
+  }
+  .sky-toggle:active + svg .celestial {
+    transform: scale(0.94);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* L'astre qui apparaît se lève en tournant. */
+    .ill-day .celestial,
+    .dark .ill-night .celestial {
+      animation: sky-rise 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+    }
+  }
+
+  @keyframes sky-rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px) rotate(-60deg) scale(0.6);
+    }
+  }
+  @keyframes fly {
+    0% {
+      transform: translate(var(--fx), var(--fy)) rotate(-14deg) scale(0.7);
+      opacity: 0;
+    }
+    8% {
+      opacity: 1;
+    }
+    30% {
+      transform: translate(0, 0) rotate(0) scale(1);
+      opacity: 1;
+    }
+    36%,
+    100% {
+      transform: translate(0, 6px) rotate(0) scale(1);
+      opacity: 0;
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+}

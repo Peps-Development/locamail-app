@@ -1,0 +1,36 @@
+{
+  "id": "msg-0010",
+  "threadId": "thread-0010",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000011000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "compta@sous-traitant-test.fr"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Facture n°ST-2024-0099 - 480,00 EUR"
+      },
+      {
+        "name": "Date",
+        "value": "Wed, 20 Nov 2024 08:15:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 133,
+      "data": "Qm9uam91ciwKCkNpLWpvaW50IG5vdHJlIGZhY3R1cmUgbsKwU1QtMjAyNC0wMDk5IGQndW4gbW9udGFudCBkZSA0ODAsMDAgRVVSLCDDqWNow6lhbmNlIGF1IDE1LzEyLzIwMjQuCgpDb3JkaWFsZW1lbnQgKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "facture"
+}

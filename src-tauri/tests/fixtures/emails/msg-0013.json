@@ -1,0 +1,36 @@
+{
+  "id": "msg-0013",
+  "threadId": "thread-0013",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000014000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "newsletter@veille-test.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Votre veille hebdomadaire - semaine 47"
+      },
+      {
+        "name": "Date",
+        "value": "Thu, 21 Nov 2024 07:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 175,
+      "data": "Qm9uam91ciwKClZvaWNpIGxlcyBhY3R1YWxpdMOpcyBkZSBsYSBzZW1haW5lIDQ3IHPDqWxlY3Rpb25uw6llcyBwb3VyIHZvdXMgKGNvbnRlbnUgZmljdGlmIGRlIHRlc3QpLgoKMS4gU3VqZXQgQQoyLiBTdWpldCBCCjMuIFN1amV0IEMKCsOAIGJpZW50w7R0LApMJ8OpcXVpcGUgKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "newsletter"
+}

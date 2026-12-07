@@ -1,0 +1,36 @@
+{
+  "id": "msg-0011",
+  "threadId": "thread-0011",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Hello,",
+  "internalDate": "1732000012000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "billing@saas-test.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Your invoice #INV-88213 - 89.00 EUR due Dec 1"
+      },
+      {
+        "name": "Date",
+        "value": "Wed, 20 Nov 2024 08:15:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 109,
+      "data": "SGVsbG8sCgpZb3VyIGludm9pY2UgI0lOVi04ODIxMyBmb3IgODkuMDAgRVVSIGlzIGF0dGFjaGVkLCBkdWUgb24gRGVjIDEsIDIwMjQuCgpCaWxsaW5nIHRlYW0gKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "facture"
+}

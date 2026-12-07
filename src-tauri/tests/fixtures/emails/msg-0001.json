@@ -1,0 +1,36 @@
+{
+  "id": "msg-0001",
+  "threadId": "thread-0001",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000002000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "direction@partenaire-fictif.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Signature du contrat avant 17h aujourd'hui"
+      },
+      {
+        "name": "Date",
+        "value": "Mon, 18 Nov 2024 09:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 183,
+      "data": "Qm9uam91ciwKCk5vdXMgYXZvbnMgYmVzb2luIGRlIHZvdHJlIHZhbGlkYXRpb24gYXZhbnQgMTdoIGF1am91cmQnaHVpIHBvdXIgcmVzcGVjdGVyIGxlIGTDqWxhaSBjb250cmFjdHVlbC4gTWVyY2kgZGUgY29uZmlybWVyIHBhciByZXRvdXIuCgpDb3JkaWFsZW1lbnQsCkxhIERpcmVjdGlvbiAoZXhlbXBsZSBmaWN0aWYp"
+    }
+  },
+  "_fixture_note": "urgent"
+}

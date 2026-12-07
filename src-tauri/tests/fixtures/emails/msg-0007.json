@@ -1,0 +1,36 @@
+{
+  "id": "msg-0007",
+  "threadId": "thread-0007",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000008000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "candidat.test@exemple-test.org"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Suite à notre échange - disponibilités"
+      },
+      {
+        "name": "Date",
+        "value": "Tue, 19 Nov 2024 10:30:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 155,
+      "data": "Qm9uam91ciwKClN1aXRlIMOgIG5vdHJlIMOpY2hhbmdlIHTDqWzDqXBob25pcXVlLCBwb3V2ZXotdm91cyBtZSBjb25maXJtZXIgdm9zIGRpc3BvbmliaWxpdMOpcyBwb3VyIHVuIHNlY29uZCBlbnRyZXRpZW4gPwoKTWVyY2ksCkNhbmRpZGF0IChleGVtcGxlIGZpY3RpZik"
+    }
+  },
+  "_fixture_note": "a_repondre"
+}

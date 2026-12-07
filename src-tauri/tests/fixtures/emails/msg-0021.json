@@ -1,0 +1,36 @@
+{
+  "id": "msg-0021",
+  "threadId": "thread-0021",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour, Merci de votre visite...",
+  "internalDate": "1732000022000",
+  "payload": {
+    "mimeType": "text/html",
+    "headers": [
+      {
+        "name": "From",
+        "value": "contact@salon-test.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Merci de votre visite sur notre stand"
+      },
+      {
+        "name": "Date",
+        "value": "Sat, 23 Nov 2024 12:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 167,
+      "data": "PGh0bWw-PGJvZHk-PHA-Qm9uam91ciw8L3A-PHA-TWVyY2kgZGUgdm90cmUgdmlzaXRlIMOgIG5vdHJlIHN0YW5kIGxhIHNlbWFpbmUgZGVybmnDqHJlLiBOJ2jDqXNpdGV6IHBhcyDDoCBub3VzIHJlY29udGFjdGVyIChjb250ZW51IGZpY3RpZiBkZSB0ZXN0KS48L3A-PC9ib2R5PjwvaHRtbD4"
+    }
+  },
+  "_fixture_note": "autre_html_court"
+}

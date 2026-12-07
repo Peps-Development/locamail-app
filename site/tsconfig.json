@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+
+    /* Bundler mode (Vite) */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Linting strict */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+
+    /* Alias — cohérent avec l'app racine (voir ../tsconfig.json) */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    "types": ["vite/client", "node"]
+  },
+  // "functions" (LOT-V2-13) : Pages Functions Cloudflare, jamais bundlées par
+  // Vite (seul `src/` l'est) mais couvertes par `tsc --noEmit` (npm run
+  // build) — types locaux dans `functions/types.ts`, pas de dépendance
+  // @cloudflare/workers-types (voir site/functions/types.ts).
+  "include": ["src", "vite.config.ts", "privacyPolicyPlugin.ts", "functions"]
+}

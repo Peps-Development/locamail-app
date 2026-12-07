@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    LocaMail — entitlements hardened runtime du processus principal
+    (fr.locamail.app). LOT-V2-17 (REQ-032, AC-V2-045/046).
+
+    Volontairement VIDE (aucune clé) : c'est l'entitlements « minimal »
+    demandé par la fiche. Aucune dérogation hardened runtime n'a été
+    identifiée comme nécessaire pour ce processus :
+
+    - Le rendu web et l'exécution JavaScript ont lieu dans le processus
+      WebContent de WKWebView (hors de ce binaire, géré par WebKit/Apple),
+      pas dans le processus principal : pas de JIT in-process à autoriser.
+    - Aucun plugin shell, aucune permission `shell:*` (REQ-032 / R-02) :
+      aucune surface d'exécution de code tiers depuis la webview.
+    - Ollama est lancé comme PROCESSUS SÉPARÉ (tokio::process::Command,
+      jamais chargé en mémoire dans ce processus) : ses propres besoins
+      hardened runtime sont couverts par entitlements/ollama.plist, pas
+      par ce fichier.
+
+    Toutes les protections hardened runtime par défaut (refus JIT, refus
+    mémoire exécutable non signée, validation de bibliothèque, refus des
+    variables d'environnement DYLD_*, refus du débogage) restent donc
+    actives pour le processus principal — posture la plus stricte.
+
+    À réévaluer uniquement si une fonctionnalité future charge du code
+    natif tiers directement dans ce processus (hors périmètre V2-M1/M2).
+  -->
+</dict>
+</plist>

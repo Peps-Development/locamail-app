@@ -1,0 +1,388 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Jetons visuels LocaMail : identité « Courrier fait maison » (refonte LOT-26,
+ * D-003/D-009/D-011), reprise du site. Source de vérité :
+ * `outputs/5-design/design-system.md` ; décrits dans `DESIGN.md` (racine).
+ * Couleur exclusivement en OKLCH (design-system.md Rule 1) ; un seul accent
+ * (`--primary`, terre cuite) ; Fraunces (titres) + Atkinson Hyperlegible Next
+ * (texte), embarquées localement (`src/main.tsx`), jamais de police distante.
+ * Toute nouvelle décision visuelle s'ajoute d'abord à `DESIGN.md` (Rule 5).
+ */
+
+@layer base {
+  :root {
+    --background: oklch(0.968 0.016 82);
+    --foreground: oklch(0.25 0.045 262);
+    --card: oklch(0.99 0.008 85);
+    --card-foreground: oklch(0.25 0.045 262);
+    --popover: oklch(0.99 0.008 85);
+    --popover-foreground: oklch(0.25 0.045 262);
+
+    /* Accent unique : terre cuite. */
+    --primary: oklch(0.56 0.14 38);
+    --primary-foreground: oklch(0.99 0.006 85);
+    --primary-hover: oklch(0.51 0.13 38);
+    --primary-ink: oklch(0.5 0.14 36);
+    --primary-soft: oklch(0.92 0.04 45);
+
+    --secondary: oklch(0.93 0.022 80);
+    --secondary-foreground: oklch(0.25 0.045 262);
+    --muted: oklch(0.93 0.022 80);
+    --muted-foreground: oklch(0.44 0.035 262);
+    /* Nom shadcn de la surface de survol neutre : pas un second accent. */
+    --accent: oklch(0.93 0.022 80);
+    --accent-foreground: oklch(0.25 0.045 262);
+
+    --destructive: oklch(0.5 0.19 27);
+    --destructive-foreground: oklch(0.99 0.006 85);
+    --success: oklch(0.47 0.11 155);
+    --success-foreground: oklch(0.99 0.006 85);
+    --success-muted: oklch(0.93 0.04 155);
+
+    --border: oklch(0.85 0.028 78);
+    /* App : contour des champs à 3,84:1 sur carte (WCAG 1.4.11, AC-068). */
+    --input: oklch(0.6 0.028 78);
+    --ring: oklch(0.5 0.14 36);
+
+    --tray-act: oklch(0.9 0.055 35);
+    --tray-keep: oklch(0.9 0.035 262);
+    --tray-read: oklch(0.92 0.06 88);
+
+    --ink-band: oklch(0.25 0.045 262);
+    --ink-band-foreground: oklch(0.96 0.016 82);
+    --ink-band-muted: oklch(0.8 0.03 262);
+    --ink-band-accent: oklch(0.78 0.1 45);
+
+    /* App : voile des dialogues. */
+    --overlay: oklch(0.25 0.045 262 / 0.45);
+
+    --radius: 1rem;
+    --shadow-xs: 0 1px 2px oklch(0.25 0.045 262 / 0.08);
+    --shadow-card:
+      0 1px 2px oklch(0.25 0.045 262 / 0.05), 0 18px 40px -20px oklch(0.25 0.045 262 / 0.22);
+    --shadow-lift:
+      0 2px 6px oklch(0.25 0.045 262 / 0.06), 0 30px 60px -28px oklch(0.25 0.045 262 / 0.32);
+  }
+
+  .dark {
+    --background: oklch(0.2 0.035 264);
+    --foreground: oklch(0.95 0.015 85);
+    --card: oklch(0.245 0.04 264);
+    --card-foreground: oklch(0.95 0.015 85);
+    --popover: oklch(0.245 0.04 264);
+    --popover-foreground: oklch(0.95 0.015 85);
+
+    --primary: oklch(0.74 0.095 45);
+    --primary-foreground: oklch(0.19 0.035 264);
+    --primary-hover: oklch(0.79 0.09 45);
+    --primary-ink: oklch(0.8 0.09 45);
+    --primary-soft: oklch(0.32 0.045 45);
+
+    --secondary: oklch(0.28 0.042 264);
+    --secondary-foreground: oklch(0.95 0.015 85);
+    --muted: oklch(0.28 0.042 264);
+    --muted-foreground: oklch(0.78 0.025 85);
+    --accent: oklch(0.28 0.042 264);
+    --accent-foreground: oklch(0.95 0.015 85);
+
+    --destructive: oklch(0.72 0.15 27);
+    --destructive-foreground: oklch(0.19 0.035 264);
+    --success: oklch(0.78 0.13 155);
+    --success-foreground: oklch(0.19 0.035 264);
+    --success-muted: oklch(0.3 0.05 155);
+
+    --border: oklch(0.36 0.045 264);
+    /* App : contour des champs à 3,49:1 sur carte. */
+    --input: oklch(0.56 0.045 264);
+    --ring: oklch(0.8 0.09 45);
+
+    --tray-act: oklch(0.35 0.06 42);
+    --tray-keep: oklch(0.34 0.055 262);
+    --tray-read: oklch(0.37 0.055 85);
+
+    --ink-band: oklch(0.165 0.03 264);
+    --ink-band-foreground: oklch(0.95 0.015 85);
+    --ink-band-muted: oklch(0.78 0.025 85);
+    --ink-band-accent: oklch(0.8 0.09 45);
+
+    --overlay: oklch(0.1 0.02 264 / 0.6);
+
+    --shadow-xs: 0 1px 2px oklch(0.1 0.02 264 / 0.4);
+    --shadow-card:
+      0 1px 2px oklch(0.1 0.02 264 / 0.35), 0 18px 40px -20px oklch(0.08 0.02 264 / 0.7);
+    --shadow-lift:
+      0 2px 6px oklch(0.1 0.02 264 / 0.35), 0 30px 60px -28px oklch(0.08 0.02 264 / 0.8);
+  }
+
+  /*
+   * LOT-28 (D-018) : action principale. Clair et Sombre : identique au bouton
+   * d'aujourd'hui (l'action reprend --primary) ; Peps la redéfinit en orange.
+   */
+  :root,
+  .dark {
+    --action: var(--primary);
+    --action-foreground: var(--primary-foreground);
+    --action-hover: var(--primary-hover);
+  }
+
+  /*
+   * LOT-29 (D-019) : jetons de rôle, ajoutés pour que Peps puisse reprendre la
+   * manière du site (barre latérale prune, cartes blanches sans contour, boutons
+   * en pilule, encart IA tournesol pâle, brouillon vert) sans toucher la mise en
+   * page. En Clair et en Sombre chaque jeton vaut EXACTEMENT ce que le composant
+   * utilisait avant (alias d'un jeton existant, ou la même valeur littérale) :
+   * aucun pixel ne change hors Peps. Les blocs :root et .dark ci-dessus restent
+   * intacts ; `src/styles/tokens.test.ts` épingle chaque valeur ci-dessous.
+   */
+  :root,
+  .dark {
+    /* Barre latérale et barre de titre de fenêtre. */
+    --sidebar: var(--secondary);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-muted: var(--muted-foreground);
+    --sidebar-border: var(--border);
+    --sidebar-hover: var(--card);
+    --sidebar-active: var(--foreground);
+    --sidebar-active-foreground: var(--background);
+    --sidebar-check: var(--success);
+    --sidebar-check-active: var(--background);
+    --sidebar-accent: var(--primary-ink);
+    --sidebar-ring: var(--ring);
+    /* Timbre de la marque. */
+    --logo: var(--primary);
+    --logo-foreground: var(--primary-foreground);
+    /* Ligne choisie et survol des lignes et des contrôles. */
+    --selected: var(--primary-soft);
+    --selected-edge: var(--primary);
+    --hover: var(--secondary);
+    /* Pastille de « À traiter » sur l'onglet actif. */
+    --tray-act-active: var(--tray-act);
+    /* Contrôles : contour, épaisseur, rayons. */
+    --line: var(--border);
+    --control-border-width: 1px;
+    --radius-button: 0.75rem;
+    --radius-button-sm: var(--radius);
+    --radius-nav: 0.75rem;
+    --badge-border: color-mix(in oklch, var(--foreground) 25%, transparent);
+    /* Cartes et titres de section. */
+    --radius-card: 1.5rem;
+    --card-edge: var(--border);
+    --section-title: var(--foreground);
+    /* Encart produit par l'IA (« EN BREF ») ; surtitres. */
+    --ia-surface: var(--secondary);
+    --ia-surface-foreground: var(--secondary-foreground);
+    --ia-surface-label: var(--primary-ink);
+    --eyebrow-weight: 600;
+    /* Brouillon « dans votre style » (l'humain). */
+    --draft-edge: var(--input);
+    --draft-label: var(--primary-ink);
+    /* Bouton de confirmation d'une action destructive (la boîte de dialogue). */
+    --danger: var(--destructive);
+    --danger-foreground: var(--destructive-foreground);
+  }
+
+  /*
+   * Apparence « Peps » (LOT-28, REQ-053, D-018 ; reprise à la manière du site au
+   * LOT-29, D-019) : couleurs, rayons et contours, jamais de mise en page ni de
+   * police. Source : charte Pep's Development (`peps-design/tokens/tokens.css`,
+   * `03-couleurs.md`, `07-applications.md` § Site) ; HEX d'origine en
+   * commentaire. Base claire (pas de classe `dark`). Règles : l'orange ne sert
+   * qu'à l'action (un seul élément par écran) et son texte est prune, jamais
+   * blanc ; aucune surface n'est orange ni abricot ; le bordeaux est la marque ;
+   * le vert et l'ocre ne s'écrivent pas en petit texte sur fond vif. Décrite
+   * dans `DESIGN.md` § « Apparence Peps ».
+   */
+  .peps {
+    --background: oklch(0.947 0.014 85); /* calcaire #F2EDE3 */
+    --foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --card: oklch(1 0 90); /* blanc #FFFFFF */
+    --card-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --popover: oklch(1 0 90); /* blanc #FFFFFF */
+    --popover-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+
+    /* Marque : bordeaux ; sélection de texte et cible de dépôt : rose du bordeaux. */
+    --primary: oklch(0.396 0.127 5); /* bordeaux #7A1F3D */
+    --primary-foreground: oklch(0.913 0.025 355); /* texte sur bordeaux #F1DCE3 */
+    --primary-hover: oklch(0.396 0.127 5); /* bordeaux #7A1F3D (aucune teinte inventée) */
+    --primary-ink: oklch(0.396 0.127 5); /* bordeaux #7A1F3D */
+    --primary-soft: oklch(0.913 0.025 355); /* texte sur bordeaux #F1DCE3 (plus d'abricot) */
+
+    /* Surfaces neutres (survol, pistes) : le filet de la charte. */
+    --secondary: oklch(0.858 0.023 78); /* filet #D9CFC0 */
+    --secondary-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --muted: oklch(0.858 0.023 78); /* filet #D9CFC0 */
+    --muted-foreground: oklch(0.434 0.032 344); /* prune adouci #5E4A55 */
+    --accent: oklch(0.858 0.023 78); /* filet #D9CFC0 */
+    --accent-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+
+    --destructive: oklch(0.5214 0.1659 37.8); /* orange profond #B43A0A */
+    --destructive-foreground: oklch(0.947 0.014 85); /* calcaire #F2EDE3 (pas de blanc) */
+    --success: oklch(0.469 0.107 152); /* vert profond #1F6B3B */
+    --success-foreground: oklch(0.947 0.014 85); /* calcaire #F2EDE3 */
+    --success-muted: oklch(0.916 0.031 132); /* sauge #DCE8D3 */
+
+    --border: oklch(0.858 0.023 78); /* filet #D9CFC0 */
+    /* Contour des champs : le filet assombri pour atteindre 3:1 (WCAG 1.4.11). */
+    --input: oklch(0.6 0.03 78);
+    --ring: oklch(0.236 0.049 344); /* focus : prune sur fond clair #2E1424 */
+
+    /* Pastilles des trois boîtes, comme les listes du site : prune, vert, tournesol. */
+    --tray-act: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --tray-keep: oklch(0.564 0.125 152); /* vert humain #2F8A4F */
+    --tray-read: oklch(0.879 0.162 91); /* tournesol #FFD23F */
+
+    --ink-band: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --ink-band-foreground: oklch(0.947 0.014 85); /* calcaire #F2EDE3 */
+    --ink-band-muted: oklch(0.77 0.022 343); /* texte discret sur prune #BFAFB8 */
+    --ink-band-accent: oklch(0.879 0.162 91); /* tournesol #FFD23F (écrit sur prune) */
+
+    /* Bouton d'action : orange, texte prune (jamais blanc), un par écran. */
+    --action: oklch(0.6724 0.1847 39.6); /* orange action #F0642F */
+    --action-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    /* Survol : l'orange éclairci (état), le texte prune y gagne en contraste. */
+    --action-hover: oklch(0.72 0.17 42);
+
+    /* LOT-29 : barre latérale prune, textes calcaire (`on-ink`), entrée active claire. */
+    --sidebar: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --sidebar-foreground: oklch(0.915 0.012 343); /* texte sur prune #E9E0E5 */
+    --sidebar-muted: oklch(0.77 0.022 343); /* texte discret sur prune #BFAFB8 */
+    --sidebar-border: oklch(0.333 0.056 342.5); /* filet sur prune #4A2A3E */
+    --sidebar-hover: oklch(0.285 0.056 343.7); /* prune relevée #3D1E31 */
+    --sidebar-active: oklch(0.947 0.014 85); /* calcaire #F2EDE3 */
+    --sidebar-active-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --sidebar-check: oklch(0.71 0.145 152.5); /* vert clair #4DBB74 */
+    --sidebar-check-active: oklch(0.469 0.107 152); /* vert profond #1F6B3B */
+    --sidebar-accent: oklch(0.879 0.162 91); /* tournesol #FFD23F (« Mail », écrit sur prune) */
+    --sidebar-ring: oklch(0.947 0.014 85); /* focus sur prune : calcaire #F2EDE3 */
+    --logo: oklch(0.947 0.014 85); /* timbre calcaire sur la barre prune */
+    --logo-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --selected: oklch(0.947 0.014 85); /* ligne choisie : calcaire #F2EDE3, liseré bordeaux */
+    --selected-edge: oklch(0.396 0.127 5); /* bordeaux #7A1F3D */
+    --hover: oklch(0.947 0.014 85); /* survol : calcaire #F2EDE3 */
+    --tray-act-active: oklch(0.947 0.014 85); /* pastille prune lisible sur l'onglet prune */
+    --line: oklch(0.236 0.049 344); /* contour des boutons secondaires : prune #2E1424 */
+    --control-border-width: 2px;
+    --radius-button: 999px; /* pilule */
+    --radius-button-sm: 999px;
+    --radius-nav: 999px;
+    --badge-border: oklch(0.236 0.049 344); /* pilule à contour prune */
+    --radius-card: 1.75rem; /* radius-xl de la charte, 28 px */
+    --card-edge: transparent; /* cartes blanches sans contour sur le calcaire */
+    --section-title: oklch(0.396 0.127 5); /* bordeaux #7A1F3D */
+    --ia-surface: oklch(0.939 0.077 95); /* tournesol pâle #FBEBB0 : ce que produit l'IA */
+    --ia-surface-foreground: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --ia-surface-label: oklch(0.396 0.127 5); /* surtitre bordeaux #7A1F3D */
+    --eyebrow-weight: 700;
+    --eyebrow-dot: oklch(0.508 0.108 73); /* ocre #8A5A00 : pastille du surtitre de l'IA */
+    --draft-edge: oklch(0.469 0.107 152); /* vert profond #1F6B3B : ce que fait l'humain */
+    --draft-label: oklch(0.469 0.107 152);
+    /* Confirmation destructive : pilule prune pleine, jamais une surface orange (l'orange est l'action). */
+    --danger: oklch(0.236 0.049 344); /* prune #2E1424 */
+    --danger-foreground: oklch(0.947 0.014 85); /* calcaire #F2EDE3 */
+
+    --overlay: oklch(0.236 0.049 344 / 0.45);
+    --shadow-xs: none; /* boutons plats, comme sur le site */
+    --shadow-card: none; /* cartes blanches à plat sur le calcaire, comme sur le site */
+    --shadow-lift:
+      0 2px 6px oklch(0.236 0.049 344 / 0.08), 0 30px 60px -28px oklch(0.236 0.049 344 / 0.34);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    transition:
+      background-color 0.35s ease,
+      color 0.35s ease;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
+  /* Le contenu (données affichées) reste sélectionnable pour copier. */
+  main {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    font-optical-sizing: auto;
+    font-variation-settings:
+      "SOFT" 60,
+      "WONK" 0;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+    border-radius: 0.35rem;
+  }
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--foreground);
+  }
+  /* Bascule d'apparence : dévoilement circulaire (View Transitions, cf. `@/lib/theme`). */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html.theme-transition body {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * LOT-29 (D-019) : pastille devant le surtitre, signature du site. Peps seulement
+   * (la classe `eyebrow-dot` ne dessine rien en Clair ni en Sombre).
+   */
+  .peps .eyebrow-dot::before {
+    content: "";
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: 0.5rem;
+    border-radius: 999px;
+    background: var(--eyebrow-dot);
+  }
+
+  /* Papier ligné : réservé au brouillon. Interligne du texte = 2.15rem. */
+  .letter-paper {
+    background-color: var(--card);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 2.15rem,
+      var(--border) 2.15rem,
+      var(--border) calc(2.15rem + 1px)
+    );
+    background-attachment: local;
+  }
+}

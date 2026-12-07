@@ -1,0 +1,36 @@
+{
+  "id": "msg-0020",
+  "threadId": "thread-0020",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000021000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "it@client-dev.example.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Rappel : mise à jour de sécurité à installer"
+      },
+      {
+        "name": "Date",
+        "value": "Fri, 22 Nov 2024 06:45:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 165,
+      "data": "Qm9uam91ciwKCk1lcmNpIGQnaW5zdGFsbGVyIGxhIG1pc2Ugw6Agam91ciBkZSBzw6ljdXJpdMOpIGRpc3BvbmlibGUgc3VyIHZvcyBwb3N0ZXMgYXZhbnQgbGEgZmluIGRlIGxhIHNlbWFpbmUgKGNvbnRlbnUgZmljdGlmIGRlIHRlc3QpLgoKU2VydmljZSBJVCAoZXhlbXBsZSBmaWN0aWYp"
+    }
+  },
+  "_fixture_note": "info"
+}

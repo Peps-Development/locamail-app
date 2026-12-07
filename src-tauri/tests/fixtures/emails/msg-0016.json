@@ -1,0 +1,36 @@
+{
+  "id": "msg-0016",
+  "threadId": "thread-0016",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000017000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "info@salon-test.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Programme du salon professionnel - édition 2025"
+      },
+      {
+        "name": "Date",
+        "value": "Thu, 21 Nov 2024 07:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 141,
+      "data": "Qm9uam91ciwKCkxlIHByb2dyYW1tZSBjb21wbGV0IGR1IHNhbG9uIHByb2Zlc3Npb25uZWwgMjAyNSBlc3QgZGlzcG9uaWJsZSAoY29udGVudSBmaWN0aWYgZGUgdGVzdCkuCgpMJ8OpcXVpcGUgb3JnYW5pc2F0cmljZSAoZXhlbXBsZSBmaWN0aWYp"
+    }
+  },
+  "_fixture_note": "newsletter"
+}

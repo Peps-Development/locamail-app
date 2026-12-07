@@ -1,0 +1,36 @@
+{
+  "id": "msg-0006",
+  "threadId": "thread-0006",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000007000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "partenaire.test@exemple-test.org"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Disponibilité pour un point la semaine prochaine ?"
+      },
+      {
+        "name": "Date",
+        "value": "Tue, 19 Nov 2024 10:30:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 145,
+      "data": "Qm9uam91ciwKClNlcmllei12b3VzIGRpc3BvbmlibGUgcG91ciB1biBwb2ludCBkZSAzMCBtaW51dGVzIGxhIHNlbWFpbmUgcHJvY2hhaW5lID8gRGl0ZXMtbW9pIGNlIHF1aSB2b3VzIGFycmFuZ2UuCgpDb3JkaWFsZW1lbnQgKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "a_repondre"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "msg-0004",
+  "threadId": "thread-0004",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000005000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "rh@client-dev.example.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Rappel : entretien annuel à confirmer aujourd'hui"
+      },
+      {
+        "name": "Date",
+        "value": "Mon, 18 Nov 2024 09:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 149,
+      "data": "Qm9uam91ciwKCk1lcmNpIGRlIGNvbmZpcm1lciB2b3RyZSBjcsOpbmVhdSBkJ2VudHJldGllbiBhbm51ZWwgYXZhbnQgbGEgZmluIGRlIGpvdXJuw6llLCBsZSBwbGFubmluZyBkb2l0IMOqdHJlIGJvdWNsw6kgY2Ugc29pci4KClJIIChleGVtcGxlIGZpY3RpZik"
+    }
+  },
+  "_fixture_note": "urgent"
+}

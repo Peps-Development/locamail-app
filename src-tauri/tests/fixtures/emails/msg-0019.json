@@ -1,0 +1,36 @@
+{
+  "id": "msg-0019",
+  "threadId": "thread-0019",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour à tous,",
+  "internalDate": "1732000020000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "rh@client-dev.example.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Nouvelle procédure de notes de frais"
+      },
+      {
+        "name": "Date",
+        "value": "Fri, 22 Nov 2024 06:45:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 178,
+      "data": "Qm9uam91ciDDoCB0b3VzLAoKw4AgY29tcHRlciBkdSAxZXIgZMOpY2VtYnJlLCBsYSBub3V2ZWxsZSBwcm9jw6lkdXJlIGRlIG5vdGVzIGRlIGZyYWlzIGVudHJlIGVuIHZpZ3VldXIuIETDqXRhaWxzIGVuIHBpw6hjZSBqb2ludGUgKGNvbnRlbnUgZmljdGlmIGRlIHRlc3QpLgoKUkggKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "info"
+}

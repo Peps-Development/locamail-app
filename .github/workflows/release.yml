@@ -1,0 +1,154 @@
+name: Release
+
+# LOT-V2-17 — pipeline de RELEASE signée + notarisée, séparé de ci.yml
+# (celui-ci reste la CI de build/lint/test ; il n'est pas modifié ici).
+# Déclenché par un tag `v*` (publication officielle) ou manuellement
+# (workflow_dispatch, pour re-signer/re-notariser sans retag).
+#
+# Secrets Apple requis (jamais commités, voir
+# outputs/lots-v2/LOT-V2-17/HANDOFF.md pour la checklist d'enrôlement) :
+#   APPLE_SIGNING_IDENTITY     "Developer ID Application: Nom (TEAMID)"
+#   APPLE_CERTIFICATE          certificat Developer ID Application, .p12
+#                              encodé en base64
+#   APPLE_CERTIFICATE_PASSWORD mot de passe du .p12
+#   CI_KEYCHAIN_PASSWORD       mot de passe (aléatoire) du trousseau CI
+#                              temporaire — PAS un secret Apple, juste un
+#                              secret généré pour cette CI
+#   APPLE_API_KEY_ID           Key ID de la clé API App Store Connect
+#   APPLE_API_ISSUER           Issuer ID associé
+#   APPLE_API_KEY              clé privée .p8 (notarytool) encodée en base64
+#
+# Important : APPLE_API_KEY_ID / APPLE_API_ISSUER / APPLE_API_KEY ne sont
+# exportées QUE pour l'étape de notarisation (qui reçoit aussi
+# APPLE_SIGNING_IDENTITY pour signer le .dmg, LOT-32), jamais pendant
+# `tauri build`
+# — voir scripts/notarize.sh pour la justification (éviter une
+# notarisation automatique en double déclenchée par tauri-bundler).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, signature, notarisation (macOS arm64)
+    runs-on: macos-15
+    outputs:
+      dmg-sha256: ${{ steps.dmg-sha256.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Installer Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: "npm"
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Installer la toolchain Rust (aarch64-apple-darwin)
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable (HEAD au 2026-10-23, branche mouvante)
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Récupérer le binaire Ollama figé (0.34.4)
+        run: bash scripts/fetch-ollama.sh
+
+      - name: Importer le certificat Developer ID dans un trousseau CI temporaire
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          CI_KEYCHAIN_PASSWORD: ${{ secrets.CI_KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="${RUNNER_TEMP}/locamail-signing.keychain-db"
+          CERT_PATH="${RUNNER_TEMP}/developer-id.p12"
+
+          security create-keychain -p "${CI_KEYCHAIN_PASSWORD}" "${KEYCHAIN_PATH}"
+          security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+          security unlock-keychain -p "${CI_KEYCHAIN_PASSWORD}" "${KEYCHAIN_PATH}"
+
+          printf '%s' "${APPLE_CERTIFICATE}" | base64 -D -o "${CERT_PATH}"
+          security import "${CERT_PATH}" -P "${APPLE_CERTIFICATE_PASSWORD}" -A \
+            -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+          rm -f "${CERT_PATH}"
+
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "${CI_KEYCHAIN_PASSWORD}" "${KEYCHAIN_PATH}"
+
+          EXISTING_KEYCHAINS="$(security list-keychains -d user | sed 's/"//g')"
+          # shellcheck disable=SC2086
+          security list-keychains -d user -s "${KEYCHAIN_PATH}" ${EXISTING_KEYCHAINS}
+
+      - name: Construire et signer l'app (tauri build --bundles app)
+        # LOT-V2-17 (correctif H-01) : on NE construit QUE la cible `app` ici.
+        # Le .dmg n'est PAS construit par tauri-bundler : il est reconstruit
+        # par scripts/build-dmg.sh (appelé depuis scripts/notarize.sh) à
+        # partir de l'.app déjà notarisé et staplé — sinon le .dmg embarque
+        # un .app jamais staplé (bug relevé en revue, finding H-01).
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: npx tauri build --bundles app --target aarch64-apple-darwin
+
+      - name: Vérifier qu'Ollama est signé hardened runtime dans le bundle
+        run: |
+          set -euo pipefail
+          APP="$(find src-tauri/target -type d -path '*/release/bundle/macos/*.app' | head -n1)"
+          test -n "${APP}" || { echo "Bundle .app introuvable." >&2; exit 1; }
+          codesign -dv --verbose=4 "${APP}/Contents/Resources/ollama/bin/ollama" 2>&1 \
+            | tee /tmp/ollama-codesign.log
+          grep -q "flags=.*runtime" /tmp/ollama-codesign.log \
+            || { echo "Ollama n'est pas signé hardened runtime dans le bundle." >&2; exit 1; }
+
+      - name: Notariser, stapler l'app, construire+notariser+stapler le DMG
+        # scripts/notarize.sh prend l'.app en entrée : il staple l'.app PUIS
+        # appelle scripts/build-dmg.sh pour fabriquer le .dmg à partir de
+        # l'.app staplé, PUIS notarise/staple le .dmg lui-même (H-01).
+        # LOT-32 (D-026) : APPLE_SIGNING_IDENTITY est aussi requis ici —
+        # notarize.sh signe le .dmg (le trousseau CI, resté déverrouillé,
+        # porte le certificat) avant de le soumettre, et refuse de démarrer
+        # sans elle.
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          set -euo pipefail
+          APP="$(find src-tauri/target -type d -path '*/release/bundle/macos/*.app' | head -n1)"
+          test -n "${APP}" || { echo "Bundle .app introuvable." >&2; exit 1; }
+          bash scripts/notarize.sh "${APP}"
+
+      - name: Calculer l'empreinte SHA256 du DMG
+        id: dmg-sha256
+        run: |
+          set -euo pipefail
+          DMG="$(find src-tauri/target -type f -path '*/release/bundle/dmg/*.dmg' | head -n1)"
+          test -n "${DMG}" || { echo "Fichier .dmg introuvable (devrait avoir été créé par scripts/build-dmg.sh via notarize.sh)." >&2; exit 1; }
+          SHA="$(shasum -a 256 "${DMG}" | awk '{print $1}')"
+          echo "sha256=${SHA}" >> "${GITHUB_OUTPUT}"
+          echo "path=${DMG}" >> "${GITHUB_OUTPUT}"
+          echo "DMG : ${DMG}"
+          echo "SHA256 : ${SHA}"
+
+      - name: Publier le DMG en artefact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: locamail-dmg
+          path: ${{ steps.dmg-sha256.outputs.path }}
+          if-no-files-found: error
+
+      - name: Nettoyer le trousseau CI temporaire
+        if: always()
+        run: security delete-keychain "${RUNNER_TEMP}/locamail-signing.keychain-db" || true

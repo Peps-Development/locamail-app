@@ -1,0 +1,36 @@
+{
+  "id": "msg-0017",
+  "threadId": "thread-0017",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000018000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "notifications@outil-interne-test.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Maintenance planifiée ce week-end"
+      },
+      {
+        "name": "Date",
+        "value": "Fri, 22 Nov 2024 06:45:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 184,
+      "data": "Qm9uam91ciwKClVuZSBtYWludGVuYW5jZSBwbGFuaWZpw6llIGF1cmEgbGlldSBjZSB3ZWVrLWVuZCBkZSAyMmggw6AgbWludWl0LCBsZSBzZXJ2aWNlIHNlcmEgdGVtcG9yYWlyZW1lbnQgaW5kaXNwb25pYmxlIChjb250ZW51IGZpY3RpZiBkZSB0ZXN0KS4KCkwnw6lxdWlwZSB0ZWNobmlxdWUgKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "info"
+}

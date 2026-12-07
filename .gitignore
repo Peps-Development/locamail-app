@@ -1,0 +1,70 @@
+# Node / front
+# Sans « / » final : couvre aussi un lien symbolique (worktrees).
+node_modules
+dist/
+dist-ssr/
+*.local
+
+# Vite
+.vite/
+
+# Rust / Tauri
+src-tauri/target/
+Cargo.lock.bak
+
+# Bases de données locales (SQLCipher, dev)
+*.sqlite
+*.sqlite3
+*.db
+
+# Env
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+
+# Éditeurs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Notes personnelles Claude Code (jamais partagées, cf. CLAUDE.md)
+CLAUDE.local.md
+
+# Icône source temporaire (générée localement pour `tauri icon`)
+.tmp-icon/
+
+# Metamorphosia (local)
+.claude/worktrees/
+.claude/agent-memory/
+.claude/settings.local.json
+pipeline-log.txt
+outputs/cache-metrics/
+
+# Schémas générés par le CLI Tauri à chaque build (review LOT-00/01, L2)
+src-tauri/gen/schemas/
+
+# Binaire Ollama embarqué (récupéré par script, jamais commité)
+src-tauri/resources/ollama/bin/
+# Manifeste SHA256 par fichier (LOT-V2-17, finding M-02) : régénéré à chaque
+# `fetch-ollama.sh`, dérivé du binaire ci-dessus — jamais commité non plus.
+src-tauri/resources/ollama/KNOWN-GOOD-SHA256.txt
+outputs/skill-metrics/
+outputs/permission-metrics/
+outputs/disk-metrics/
+.env.local
+.env.*.local
+*.pem
+*.key
+.claude/state/
+
+# Paquet OVH produit par scripts/build-site-ovh.sh (LOT-33)
+dist-ovh/

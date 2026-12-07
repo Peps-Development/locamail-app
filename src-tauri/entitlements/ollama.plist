@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Ollama (binaire + bibliothèques natives embarquées comme ressource,
+    src-tauri/resources/ollama/bin/). LOT-V2-17 (REQ-032, AC-V2-045/046).
+    Signé INDÉPENDAMMENT de l'app par scripts/sign-ollama.sh, AVANT la
+    signature de l'app (sinon la signature de l'app est invalidée — voir
+    le commentaire d'en-tête de ce script).
+
+    === Fichier volontairement VIDE (aucune entitlement) — preuve empirique ===
+
+    Le binaire `ollama` et TOUTES les bibliothèques natives qu'il embarque
+    (libggml*.dylib, libggml-cpu-<arch>.so, libllama*.dylib, mlx_metal_v3/v4/*)
+    sont déjà livrés par l'éditeur amont PRÉ-SIGNÉS hardened runtime, avec un
+    horodatage sécurisé Apple :
+
+      $ codesign -dvvv resources/ollama/bin/ollama
+      flags=0x10000(runtime) … Authority=Developer ID Application:
+      Infra Technologies, Inc (3MU9H2V9Y9) … Timestamp=24 Sep 2026…
+
+    Et `codesign -d` (option entitlements, sortie xml) sur CE binaire pré-signé (et sur
+    `llama-server`, `libggml-cpu-icelake.so`, `mlx_metal_v4/libmlx.dylib`,
+    vérifiés individuellement) ne renvoie AUCUNE entitlement — c'est-à-dire
+    que la configuration officielle, déjà notarisée et utilisée en
+    production par l'éditeur d'Ollama lui-même, fonctionne sous hardened
+    runtime SANS dérogation :
+    - PAS de `com.apple.security.cs.allow-jit`
+    - PAS de `com.apple.security.cs.allow-unsigned-executable-memory`
+    - PAS de `com.apple.security.cs.disable-library-validation`
+
+    Ceci lève l'hypothèse initialement envisagée ici (allocation de mémoire
+    exécutable via les ponts cgo du runtime Go) : si c'était nécessaire,
+    l'éditeur d'Ollama aurait dû l'ajouter à SA propre signature pour que son
+    propre build notarisé fonctionne. scripts/sign-ollama.sh REMPLACE (option
+    force de codesign) cette signature amont par la nôtre (même binaire,
+    mêmes octets de code, nouvelle identité Developer ID LocaMail) afin que
+    toute la chaîne de ressources partage notre Team ID — mais reproduit
+    cette même absence d'entitlement, par défaut le plus sûr (moindre
+    privilège) et conforme à ce qui est déjà éprouvé en production par
+    l'éditeur amont.
+
+    Pourquoi on ne garde pas tout simplement la signature amont telle
+    quelle (sans la remplacer) : Library Validation (laissée ACTIVE, voir
+    ci-dessous) exige que tout code chargé dynamiquement (dlopen) par un
+    processus partage le Team ID de l'exécutable principal — ici
+    `ollama` lui-même — OU soit un binaire de plateforme Apple. En
+    resignant TOUS les Mach-O de la ressource (binaire + bibliothèques
+    dlopen'ées) sous notre propre identité, on garde cette cohérence de
+    Team ID pour notre propre distribution, plutôt que de dépendre du
+    Team ID de l'éditeur amont (3MU9H2V9Y9), qui pourrait changer à toute
+    nouvelle version d'Ollama.
+
+    === Entitlements explicitement NON ajoutés (confirmé empiriquement) ===
+
+    - com.apple.security.cs.disable-library-validation : NON nécessaire —
+      voir ci-dessus (même Team ID après re-signature ; frameworks système
+      Metal/Accelerate exemptés en tant que binaires de plateforme Apple).
+    - com.apple.security.cs.allow-jit : NON nécessaire — la compilation/
+      exécution des shaders Metal (MLX, fichiers .metallib précompilés) a
+      lieu dans la pile Metal du système (hors de ce processus).
+    - com.apple.security.cs.allow-unsigned-executable-memory : NON
+      nécessaire — voir preuve empirique ci-dessus.
+    - Entitlements App Sandbox (com.apple.security.app-sandbox,
+      com.apple.security.network.*, etc.) : non applicables — distribution
+      Developer ID directe hors Mac App Store, ni LocaMail ni Ollama ne
+      sont sandboxés (REQ-027 impose déjà l'isolation réseau — loopback
+      uniquement — au niveau applicatif, indépendamment de l'App Sandbox).
+
+    === Reste à confirmer réellement au LOT-V2-19 ===
+
+    Cette preuve est une inférence forte (le binaire amont, officiellement
+    notarisé par l'éditeur d'Ollama, tourne sans ces entitlements), mais
+    n'a PAS encore été vérifiée avec NOTRE PROPRE certificat Developer ID
+    réel (aucun compte Apple Developer disponible à ce stade — LOT-V2-17
+    ne dispose que d'une signature ad-hoc locale pour les tests). Au
+    LOT-V2-19 (recette bêta, poste non-développeur) : lancer le build
+    signé/notarisé, confirmer qu'Ollama démarre sans crash (Console.app /
+    rapports de plantage, logs du superviseur `engine::process`). En cas de
+    crash au lancement d'Ollama uniquement sous le build signé (jamais vu
+    en ad-hoc local), ajouter ici
+    `com.apple.security.cs.allow-unsigned-executable-memory` en premier
+    candidat avant d'explorer les autres pistes.
+
+    === Test réel différé au LOT-V2-19 (revue de code, finding M-05) ===
+
+    Le simple lancement d'Ollama (observé en local, ad-hoc) n'exerce PAS
+    les chemins de calcul GGML/MLX/Metal qui justifieraient réellement une
+    dérogation hardened runtime : seul un test d'INFÉRENCE réelle, sous le
+    build signé Developer ID (pas ad-hoc), peut lever l'inférence ci-dessus
+    au rang de certitude. Aucune inférence réelle n'a été tentée pendant ce
+    lot (pas de téléchargement de modèle de plusieurs gigaoctets en local,
+    consigne explicite). Au LOT-V2-19 :
+      1. Installer le .dmg notarisé/staplé produit par release.yml sur un
+         poste macOS non développeur, Gatekeeper actif, sans contournement.
+      2. Lancer l'app normalement (double-clic, pas une invocation en
+         ligne de commande).
+      3. Déclencher une action qui force le démarrage paresseux du moteur
+         (voir src-tauri/src/engine/mod.rs, aucun démarrage automatique).
+      4. Télécharger un modèle réel (le plus petit du catalogue REQ-004 si
+         possible) et vérifier l'import sans erreur SHA256.
+      5. Lancer une inférence réelle de bout en bout et confirmer qu'Ollama
+         n'est PAS tué pendant le calcul (AC-V2-046).
+      6. Si crash PENDANT l'inférence (pas au simple lancement) : ajouter
+         `com.apple.security.cs.allow-unsigned-executable-memory` en
+         premier candidat, re-signer uniquement la ressource Ollama via
+         scripts/sign-ollama.sh (pas besoin de recompiler toute l'app).
+  -->
+</dict>
+</plist>

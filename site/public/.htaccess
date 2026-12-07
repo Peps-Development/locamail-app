@@ -1,0 +1,76 @@
+# locamail.fr — configuration Apache 2.4 (hébergement mutualisé OVH, LOT-33, D-030).
+# Copié tel quel dans dist/ par Vite (dossier public/). Équivalent de `_headers`
+# (Cloudflare Pages, ancienne cible, conservé) pour les en-têtes, plus la
+# réécriture des routes et les deux endpoints PHP. Justification de chaque
+# directive de la CSP : site/README.md § En-têtes HTTP de sécurité (CSP).
+# Seul tiers autorisé : challenges.cloudflare.com (script Turnstile + iframe du défi).
+#
+# Volontairement absent : toute directive `php_value` / `php_flag`, qui provoque
+# une erreur 500 quand PHP ne tourne pas en mod_php (cas courant en mutualisé) ;
+# les réglages PHP (aucune erreur affichée) sont posés dans le code des endpoints.
+
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+AddDefaultCharset UTF-8
+
+# --- En-têtes de sécurité (toutes les réponses, erreurs et endpoints PHP compris) ---
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+Header always set X-Frame-Options "DENY"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Strict-Transport-Security "max-age=31536000"
+
+# --- Types MIME ---
+AddType application/x-apple-diskimage .dmg
+AddType font/woff2 .woff2
+
+# --- Fichiers jamais servis directement ---
+# Le .dmg n'est PAS dans la racine web : il vit dans le dossier privé et n'est
+# diffusé que par /verify-turnstile, après vérification du jeton. S'il était
+# déposé ici par erreur, l'accès direct (qui contournerait Turnstile) est refusé.
+<FilesMatch "\.(dmg|example\.php)$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# --- Cache ---
+# index.html et theme-init.js : jamais figés (le premier référence les fichiers à
+# empreinte ; le second n'en porte pas). assets/ : fichiers à empreinte de Vite.
+<FilesMatch "^(index\.html|theme-init\.js)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
+<If "%{REQUEST_URI} =~ m#^/assets/#">
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</If>
+
+# AddOutputFilterByType appartient à mod_filter (Apache 2.4) : on garde les deux
+# gardes, une commande inconnue ferait tomber tout le site en erreur 500.
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml
+  </IfModule>
+</IfModule>
+
+# --- Routes ---
+RewriteEngine On
+RewriteBase /
+
+# Endpoints : chemins publics inchangés (le site et l'app appellent /verify-turnstile
+# et /install-ping), scripts PHP derrière.
+RewriteRule ^verify-turnstile/?$ verify-turnstile.php [L]
+RewriteRule ^install-ping/?$ install-ping.php [L]
+
+# La bibliothèque PHP interne n'est jamais joignable par le web (défense en
+# profondeur : _lib/.htaccess la refuse aussi).
+RewriteRule ^_lib(/|$) - [F,L]
+
+# Application à page unique : toute route sans extension qui n'est ni un fichier
+# ni un dossier existant (/telechargement, /confidentialite, une route inconnue…)
+# reçoit index.html ; l'application affiche elle-même sa page 404. Un fichier à
+# extension introuvable (asset manquant) reste un vrai 404.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !\.[A-Za-z0-9]+$
+RewriteRule ^ index.html [L]

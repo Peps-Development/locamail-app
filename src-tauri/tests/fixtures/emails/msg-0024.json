@@ -1,0 +1,36 @@
+{
+  "id": "msg-0024",
+  "threadId": "thread-0024",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000025000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "contact@divers-test.org"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Accusé de réception de votre message"
+      },
+      {
+        "name": "Date",
+        "value": "Tue, 26 Nov 2024 09:10:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 130,
+      "data": "Qm9uam91ciwKCk1lcmNpIHBvdXIgdm90cmUgbWVzc2FnZSwgbm91cyByZXZlbm9ucyB2ZXJzIHZvdXMgcHJvY2hhaW5lbWVudCAoY29udGVudSBmaWN0aWYgZGUgdGVzdCkuCgpDb3JkaWFsZW1lbnQgKGV4ZW1wbGUgZmljdGlmKQ"
+    }
+  },
+  "_fixture_note": "autre_generique"
+}

@@ -1,0 +1,87 @@
+[package]
+name = "locamail"
+version = "0.1.0"
+edition = "2021"
+description = "LocaMail — orchestrateur Rust"
+license-file = "../LICENSE"
+authors = ["Eluane"]
+
+[lib]
+name = "locamail_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "locamail"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.6.3", features = ["config-json"] }
+
+[dependencies]
+anyhow = "1.0.104"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+tauri = { version = "2.11.6", features = [] }
+thiserror = "2.0.21"
+tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "time", "fs", "process", "io-util", "sync", "net"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry", "std"] }
+ts-rs = "12.0.1"
+# LOT-04 — base locale chiffrée SQLCipher (REQ-028). `bundled-sqlcipher` compile
+# SQLCipher embarqué ; sur macOS la crypto passe par CommonCrypto (aucune
+# dépendance OpenSSL système).
+rusqlite = { version = "0.37", features = ["bundled-sqlcipher"] }
+# LOT-04 — génération de la clé SQLCipher (CSPRNG OS) + effacement mémoire.
+getrandom = "0.2"
+zeroize = "1"
+
+# LOT-07 — client REST du moteur Ollama embarqué. HTTP loopback uniquement
+# (http://127.0.0.1:<port>) : pas de TLS, pas de proxy système (REQ-027).
+# `stream` : upload de blobs GGUF depuis un fichier sans tout charger en RAM.
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "native-tls"] }
+# LOT-08 — `native-tls` (ci-dessus) : TLS via Security.framework (magasin de
+# confiance macOS), uniquement pour le fallback HTTPS direct Hugging Face
+# (seule sortie réseau autorisée hors API Gmail, §6.2). Le client moteur reste
+# en HTTP loopback. `sha2` : contrôle SHA256 du GGUF avant import (REQ-004).
+sha2 = "0.10"
+# LOT-07 — signaux POSIX (arrêt du groupe de processus Ollama, hook atexit).
+libc = "0.2"
+# LOT-05 — vérification Ed25519 de la config tenant signée par l'éditeur (REQ-007).
+# Vérification seule en production (pas de `rand_core` : aucune génération de clé).
+ed25519-dalek = "2"
+base64 = "0.22"
+# LOT-V2-05 (revue, M-03) — décodage d'un corps de mail dans le charset
+# déclaré par l'en-tête `Content-Type` de sa partie MIME (ISO-8859-1,
+# Windows-1252…), au lieu d'un `from_utf8_lossy` aveugle qui mojibake le
+# texte non-UTF-8 — pertinent dès REQ-050 (lecture intégrale par un humain,
+# pas seulement un prompt de classification tolérant au bruit).
+encoding_rs = "0.8"
+
+# LOT-04 — Trousseau macOS (clé SQLCipher, secrets génériques pour LOT-12).
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+# LOT-02 — `testkit` (constantes + helper de port loopack, `src/testkit/`)
+# gated par cette feature (jamais activée par défaut) ; contenu std-only, sans
+# dépendance externe (voir `src/testkit/mod.rs` pour pourquoi). Le vrai moteur
+# de mock (HTTP, Ed25519, fixtures) vit entièrement sous `tests/support/` —
+# jamais lié à la lib normale ni au binaire `[[bin]] locamail`, feature ou pas,
+# car `tests/` n'est de toute façon compilé que pour `cargo test`. Le
+# garde-fou contre l'embarquement en production est donc architectural
+# (le code lourd n'est physiquement pas dans `src/`), pas seulement la feature.
+[features]
+testkit = []
+
+[dev-dependencies]
+# Client HTTP synchrone pour piloter les mocks loopback depuis les tests
+# (pas de TLS : tout reste en http://127.0.0.1, cf. REQ-027).
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
+# Signature/vérification Ed25519 des fixtures de config tenant (REQ-007).
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand = "0.8"
+sha2 = "0.10"
+base64 = "0.22"
+tempfile = "3"
+# F5 / SEC-001 — garde-fou statique `tests/logging_no_mail_content_interpolation.rs`
+# (analyse textuelle du code source, pas d'exécution de regex en production).
+regex = "1"

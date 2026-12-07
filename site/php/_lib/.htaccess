@@ -1,0 +1,2 @@
+# Bibliotheque PHP interne : jamais servie directement (Apache 2.4).
+Require all denied

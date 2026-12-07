@@ -1,0 +1,36 @@
+{
+  "id": "msg-0018",
+  "threadId": "thread-0018",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000019000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "no-reply@service-cloud-test.com"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Confirmation de mise à jour de votre abonnement"
+      },
+      {
+        "name": "Date",
+        "value": "Fri, 22 Nov 2024 06:45:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 156,
+      "data": "Qm9uam91ciwKClZvdHJlIGFib25uZW1lbnQgYSDDqXTDqSBtaXMgw6Agam91ciBhdmVjIHN1Y2PDqHMsIGF1Y3VuZSBhY3Rpb24gbidlc3QgcmVxdWlzZSBkZSB2b3RyZSBwYXJ0IChjb250ZW51IGZpY3RpZiBkZSB0ZXN0KS4KCkwnw6lxdWlwZSAoZXhlbXBsZSBmaWN0aWYp"
+    }
+  },
+  "_fixture_note": "info"
+}

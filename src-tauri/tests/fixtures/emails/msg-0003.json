@@ -1,0 +1,36 @@
+{
+  "id": "msg-0003",
+  "threadId": "thread-0003",
+  "labelIds": [
+    "INBOX",
+    "UNREAD"
+  ],
+  "snippet": "Bonjour,",
+  "internalDate": "1732000004000",
+  "payload": {
+    "mimeType": "text/plain",
+    "headers": [
+      {
+        "name": "From",
+        "value": "client.vip@exemple-test.org"
+      },
+      {
+        "name": "To",
+        "value": "agent.test@client-dev.example.com"
+      },
+      {
+        "name": "Subject",
+        "value": "Besoin d'une réponse immédiate sur le devis"
+      },
+      {
+        "name": "Date",
+        "value": "Mon, 18 Nov 2024 09:00:00 +0100"
+      }
+    ],
+    "body": {
+      "size": 161,
+      "data": "Qm9uam91ciwKCk5vdHJlIGNvbWl0w6kgc2UgcsOpdW5pdCBkYW5zIGRldXggaGV1cmVzIGV0IGonYWkgYmVzb2luIGRlIHZvdHJlIGNvbmZpcm1hdGlvbiBzdXIgbGUgZGV2aXMgYXZhbnQgY2V0dGUgw6ljaMOpYW5jZS4KCk1lcmNpLApDbGllbnQgVklQIChleGVtcGxlIGZpY3RpZik"
+    }
+  },
+  "_fixture_note": "urgent"
+}
